@@ -1,5 +1,7 @@
+from core.text_hygiene import excerpt
 import os
 import re
+import unicodedata
 import json
 import math
 import time
@@ -171,6 +173,8 @@ def _normalize_keys(data):
         return data
     for key in list(data):
         propre = key.translate(_APOSTROPHES).lower()
+        propre = "".join(ch for ch in unicodedata.normalize("NFKD", propre)
+                         if not unicodedata.combining(ch))
         propre = "_".join(part for part in propre.split("_") if part)
         if propre != key and propre not in data:
             data[propre] = data.pop(key)
@@ -603,6 +607,12 @@ def call_llm(prompt, max_tokens=5000, fast=False, label="", json_mode=True):
     )
 
 
+def _courants_de_pensee(comments, title=""):
+    """Courants de pensée mesurés : l'IA rattache chaque commentaire, le code compte."""
+    from core.thought_currents import analyze_thought_currents
+    return analyze_thought_currents(comments, title, llm=call_llm, parse=_parse_json)
+
+
 # Ancien nom conservé le temps que tous les appelants migrent. Il ne décrit pas
 # le fournisseur réel : ne pas l'utiliser dans du code neuf.
 _call_claude = call_llm
@@ -704,7 +714,7 @@ def calculate_math_kpis(comments, scores, title=""):
             "description": "",
             "formule": "E = (Cq / Ct) × (1 + Rhq) × 100",
             "variables": {"Cq": n_qual, "Ct": n, "Rhq": round(persistance_raw, 2)},
-            "interpretation": "Proportion de l'audience qui s'engage réellement avec le contenu (commentaires qualifiés × intensité émotionnelle)"
+            "interpretation": "Part de l'audience qui réagit vraiment au contenu, et avec quelle intensité."
         },
         "authenticite": {
             "score": int(authenticite),
@@ -712,7 +722,7 @@ def calculate_math_kpis(comments, scores, title=""):
             "description": "",
             "formule": "A = (1 − Rs) × (0.4 + 0.6×Rd) × 100",
             "variables": {"Rs": round(spam_ratio, 2), "Rd": round(densite, 2)},
-            "interpretation": "Sincérité perçue : (1 - taux spam) pondéré par la densité sémantique des commentaires"
+            "interpretation": "Part des commentaires sincères et argumentés, sans spam ni réponses vides."
         },
         "polarisation": {
             "score": int(polarisation),
@@ -720,7 +730,7 @@ def calculate_math_kpis(comments, scores, title=""):
             "description": "",
             "formule": "P = σ(scores) × 100",
             "variables": {"σ": round(std_dev, 3), "μ": round(mean_s, 3)},
-            "interpretation": "Écart-type des scores de corrélation : élevé = audience divisée, faible = audience homogène"
+            "interpretation": "Plus le score est haut, plus l'audience est divisée. Plus il est bas, plus elle pense la même chose."
         },
         "opportunite": {
             "score": int(opportunite),
@@ -728,7 +738,7 @@ def calculate_math_kpis(comments, scores, title=""):
             "description": "",
             "formule": "O = μpos × (Cpos / Cq) × 100",
             "variables": {"μpos": round(mean_pos, 2), "Cpos": n_pos, "Cq": max(n_qual, 1)},
-            "interpretation": "Intensité moyenne des signaux positifs pondérée par leur proportion parmi les commentaires qualifiés"
+            "interpretation": "Force et nombre des réactions positives : ce sur quoi vous pouvez vous appuyer."
         },
         "alignement": {
             "score": int(alignement),
@@ -736,7 +746,7 @@ def calculate_math_kpis(comments, scores, title=""):
             "description": "",
             "formule": "Al = μ|r| × 100",
             "variables": {"μ|r|": round(mean_abs, 3), "n": n},
-            "interpretation": "Moyenne des valeurs absolues des corrélations : mesure si les commentaires RÉPONDENT au titre (qu'ils soient pour ou contre)"
+            "interpretation": "Les commentaires parlent-ils vraiment du sujet de la vidéo, pour ou contre ?"
         },
         "persistance": {
             "score": int(persistance),
@@ -744,7 +754,7 @@ def calculate_math_kpis(comments, scores, title=""):
             "description": "",
             "formule": "Pe = (Chq / Ct) × 100",
             "variables": {"Chq": n_hq, "Ct": n},
-            "interpretation": "Proportion de commentaires à forte charge émotionnelle (|score| ≥ 0.6) — révèle la profondeur de l'impact"
+            "interpretation": "Part des commentaires très chargés en émotion : la vidéo a-t-elle marqué les esprits ?"
         },
     }
 
@@ -829,14 +839,14 @@ Favorables : {layer1_agg.get('pct_favorable',0)}% | Defavorables : {layer1_agg.g
 SIGNAUX NLP/STATISTIQUES PRE-CALCULES (données objectivement mesurées — utilise-les comme preuves) :
 Context Relevance Score (similarité titre/commentaire) : {rel_str}
 Diversité sémantique de l'audience : {diversity} (0=homogène, 1=très dispersée)
-Tokens TF-IDF dominants : {tfidf_str or '—'}
-Bigrams fréquents (cooccurrences) : {bigram_str or '—'}
-Clusters comportementaux : {cluster_str or 'non calculé'}
-Vocabulaire total : {lex.get('vocabulary_size',0)} tokens uniques | Densité : {lex.get('avg_tokens_per_comment',0)} tok/commentaire
+Mots les plus importants (score entre parenthèses, NE PAS le recopier) : {tfidf_str or '—'}
+Expressions fréquentes : {bigram_str or '—'}
+Groupes d'audience : {cluster_str or 'non calculé'}
+Vocabulaire : {lex.get('vocabulary_size',0)} mots différents | Longueur moyenne : {lex.get('avg_tokens_per_comment',0)} mots par commentaire
 
 RÈGLE ABSOLUE : Chaque conclusion de ton analyse doit s'appuyer sur ces signaux mesurés.
 Formule : "X% des commentaires montrent [signal NLP] → ce qui indique [interprétation]"
-Ne dis pas seulement "l'audience est frustrée". Dis "46% des commentaires portent des marqueurs de frustration, avec les tokens dominants : [liste]. Ce signal indique..."
+Ne dis pas seulement "l'audience est frustrée". Dis "46% des commentaires expriment de la frustration, avec des mots comme : [liste]. Ce signal indique..."
 """
 
     # ── Résumé dashboard pré-calculé
@@ -865,8 +875,14 @@ Moyenne scores : {distribution['mean']} | Ecart-type : {distribution['std_dev']}
 """
 
     shared_rules = """
+VOCABULAIRE INTERDIT DANS TOUT TEXTE VISIBLE (le lecteur est un créateur de contenu, pas un data scientist) :
+  token, tokens, bigram, TF-IDF, cluster, CRS, σ, écart-type, nom de champ technique (dominant_desire, polarisation_score...),
+  code de base de connaissances ([PSY-004]), score brut inexpliqué (« 42.581 »).
+  Dis plutôt : « mots », « expressions », « groupe d'audience », « pertinence », « degré de division ».
+  Cite des mots ou des expressions entre guillemets, jamais leur score interne.
+
 RÈGLE ABSOLUE — FORMAT TRIPARTITE OBLIGATOIRE POUR CHAQUE CONCLUSION :
-  Observation : [X% des commentaires / token Y / signal Z mesuré]
+  Observation : [X% des commentaires / mot ou expression Y / signal Z mesuré]
   Interprétation : [ce que ce signal révèle psychologiquement]
   Implication : [ce que le créateur doit faire concrètement]
 Ne jamais poser une conclusion sans citer son chiffre de soutien.
@@ -1122,14 +1138,31 @@ Reponds UNIQUEMENT avec ce JSON :
     # déjà ailleurs. À retirer une fois le compte Mistral mis à niveau.
     with ThreadPoolExecutor(max_workers=2) as executor:
         fut_a = submit_with_financial_context(executor, call_llm, prompt_a, max_tokens=5000, fast=True, label="main_a")
-        fut_b = submit_with_financial_context(executor, call_llm, prompt_b, max_tokens=7500, fast=True, label="main_b")
+        fut_b = submit_with_financial_context(executor, call_llm, prompt_b, max_tokens=9000, fast=True, label="main_b")
         data_a = _parse_json(fut_a.result())
         data_b = _parse_json(fut_b.result())
 
-    _check_completeness(data_a, ["kpi_descriptions", "emotions", "psychologie",
-                                  "aspirations", "identitaire", "transformation"], "main_a")
-    _check_completeness(data_b, ["culturel", "marketing", "demographique",
-                                  "marches_caches", "grille_psychologique"], "main_b")
+    attendu_a = ["kpi_descriptions", "emotions", "psychologie", "aspirations", "identitaire", "transformation"]
+    attendu_b = ["culturel", "marketing", "demographique", "marches_caches", "grille_psychologique"]
+    _check_completeness(data_a, attendu_a, "main_a")
+    _check_completeness(data_b, attendu_b, "main_b")
+
+    # Seconde chance, seul : une rubrique vide (réponse coupée ou interrompue)
+    # est redemandée une fois, et seules les rubriques manquantes sont reprises.
+    for nom, prompt_x, tokens, data_x, attendu in (
+            ("main_a", prompt_a, 5000, data_a, attendu_a), ("main_b", prompt_b, 9000, data_b, attendu_b)):
+        manquantes = [k for k in attendu if not data_x.get(k)]
+        if not manquantes:
+            continue
+        try:
+            time.sleep(4)
+            reprise = _parse_json(call_llm(prompt_x, max_tokens=tokens, fast=True, label=f"{nom}_reprise"))
+            for k, v in (reprise or {}).items():
+                if v and not data_x.get(k):
+                    data_x[k] = v
+            print(f"[GABRIEL] {nom} reprise — encore vides : {[k for k in attendu if not data_x.get(k)]}")
+        except Exception as e:
+            print(f"[GABRIEL] {nom} reprise ERREUR : {e}")
 
     return {**data_a, **data_b}
 
@@ -1234,7 +1267,7 @@ Polarisation : {kpis.get('polarisation',{}).get('score',0)}/100
         grounding_rule = (
             "RÈGLE ABSOLUE : le persona doit provenir d un cluster mesuré ci-dessus (sauf mention contraire).\n"
             '"poids" = pourcentage du cluster source.\n'
-            '"signaux_mesures" = tokens/bigrams réels du cluster, pas inventés.\n'
+            '"signaux_mesures" = mots ou expressions réellement fréquents dans ce groupe, écrits en français courant (espaces, jamais de tiret bas), pas inventés.\n'
             '"confiance" = score ∈ [0,1] selon la solidité des signaux (0.7+ si cluster clair).'
         )
     else:
@@ -1282,7 +1315,7 @@ Reponds UNIQUEMENT avec ce JSON (un seul persona) :
   "vision_monde": "philosophie en 1 phrase memorable",
   "langage_typique": "expression exacte qu il dirait dans un commentaire — tiree des exemples reels",
   "emotion_dominante_mesuree": "emotion du cluster (frustration | espoir | mefiance...)",
-  "signaux_mesures": ["token1 du cluster", "token2", "bigram1"],
+  "signaux_mesures": ["mot fréquent du groupe", "autre mot", "expression de deux mots"],
   "ombre_jungienne": "face cachee qu il ne montre pas",
   "quete_de_sens": "quete fondamentale au sens de Frankl",
   "biais_cognitifs": "2-3 biais Kahneman qui guidient ses decisions",
@@ -1317,27 +1350,247 @@ Reponds UNIQUEMENT avec ce JSON (un seul persona) :
         ("hybride", "Génère le TROISIÈME persona — hybride ou émergent, une tension ou combinaison qui ne correspond pleinement à aucun cluster pris isolément."),
     ]
 
-    def _one_persona(cluster_source, mission):
-        prompt = f"{shared}\nTA MISSION : {mission}\n{persona_schema.format(cluster_source=cluster_source)}"
+    _PERSONA_CLES = set(re.findall(r'"([a-z_]+)":', persona_schema))
+
+    def _one_persona(cluster_source, mission, deja=None):
+        interdits = ""
+        if deja:
+            interdits = ("\nPERSONAS DÉJÀ CRÉÉS (le tien doit être un segment DIFFÉRENT, avec un autre nom, "
+                         "un autre métier dominant et un autre poids) :\n" + "\n".join(
+                             f"- {p.get('nom', '?')} ({p.get('poids', '?')}) : {str(p.get('etat_esprit', ''))[:160]}"
+                             for p in deja) + "\n")
+        prompt = f"{shared}\nTA MISSION : {mission}\n{interdits}{persona_schema.format(cluster_source=cluster_source)}"
         # Repli temporaire (palier rapide) : voir commentaire sur main_a/main_b
         # plus haut — même compte Mistral, même blocage 403 tier_not_allowed.
-        text = call_llm(prompt, max_tokens=3000, fast=True, label=f"persona[{cluster_source}]")
+        # 4500 : à 3000, ministral-14b coupait les trois personas (24/11/2026) et
+        # message à lui dire, histoire intérieure, objections disparaissaient.
+        text = call_llm(prompt, max_tokens=6000, fast=True, label=f"persona[{cluster_source}]")
         data = _normalize_keys(_parse_json(text))
         # Champs en toute fin de schéma — les premiers perdus si la réponse est tronquée
         _check_completeness(data, ["nom", "mission_cachee", "besoin_d_appartenance",
                                     "desir_de_legacy", "tension_existentielle"],
                             f"persona[{cluster_source}]")
+        _recoller_persona(data, _PERSONA_CLES)
         _ground_persona_against_clusters(data, cluster_source, clusters)
+        _poids_honnete(data, cluster_source, clusters)
         return data
 
     personas = []
-    with ThreadPoolExecutor(max_workers=3) as executor:
-        futures = [submit_with_financial_context(executor, _one_persona, src, mission) for src, mission in persona_briefs]
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [submit_with_financial_context(executor, _one_persona, src, mission)
+                   for src, mission in persona_briefs[:2]]
         for fut in futures:
             try:
                 personas.append(fut.result())
             except Exception as e:
                 print(f"[GABRIEL] Persona ERREUR (non bloquant) : {e}")
+    # L'hybride vient après : il connaît les deux premiers et ne peut plus les recopier
+    # (24/11/2026 : « Les Gardiens Déçus du Savoir » sortait deux fois, même poids).
+    sources = {p.get("cluster_source") for p in personas if isinstance(p, dict)}
+    # Un persona perdu (saturation du fournisseur) est redemandé seul, une fois.
+    for src, mission in persona_briefs:
+        if src in sources:
+            continue
+        for essai in range(2):
+            try:
+                if src != "hybride" or essai:
+                    time.sleep(6)
+                personas.append(_one_persona(src, mission, deja=personas))
+                sources.add(src)
+                break
+            except Exception as e:
+                print(f"[GABRIEL] Persona ERREUR (non bloquant) [{src}] essai {essai + 1}/2 : {e}")
+    return _distinct_names(personas)
+
+
+_EMO_LIBELLES = {
+    "joie": "Joie", "admiration": "Admiration", "enthousiasme": "Enthousiasme", "espoir": "Espoir",
+    "curiosite": "Curiosité", "confiance": "Confiance", "gratitude": "Gratitude", "surprise": "Surprise",
+    "confusion": "Confusion", "frustration": "Frustration", "colere": "Colère", "tristesse": "Tristesse",
+    "peur": "Peur", "inquietude": "Inquiétude", "mefiance": "Méfiance", "scepticisme": "Scepticisme",
+    "degout": "Dégoût", "ironie": "Ironie", "neutre": "Neutre",
+}
+_EMO_COULEURS = ["#F59E0B", "#10B981", "#EF4444", "#8B5CF6", "#6B7280"]
+# Mêmes familles de couleur que l'exemple du prompt : chaud = positif, rouge = négatif.
+_EMO_COULEUR_PAR_NOM = {
+    "joie": "#F59E0B", "admiration": "#F59E0B", "enthousiasme": "#F97316", "gratitude": "#F59E0B",
+    "espoir": "#10B981", "confiance": "#10B981", "curiosite": "#8B5CF6", "surprise": "#8B5CF6",
+    "confusion": "#8B5CF6", "frustration": "#EF4444", "colere": "#DC2626", "degout": "#B91C1C",
+    "tristesse": "#3B82F6", "peur": "#6366F1", "inquietude": "#6366F1", "mefiance": "#6B7280",
+    "scepticisme": "#6B7280", "ironie": "#6B7280", "neutre": "#9CA3AF",
+}
+
+
+def _aligner_emotions_sur_mesure(main_data, dashboard):
+    """La répartition des émotions affichée reprend la mesure, jamais une estimation
+    de l'IA. Constaté le 24/11/2026 : l'IA annonçait « Nostalgie éducative 14 % »
+    (non mesurée) et omettait « Admiration 19 % » (mesurée), en contradiction avec
+    le tableau de bord de la même analyse."""
+    mesure = (dashboard or {}).get("emotion_distribution") or {}
+    if not isinstance(main_data, dict) or not isinstance(mesure, dict) or not mesure:
+        return
+    emo = main_data.setdefault("emotions", {})
+    if not isinstance(emo, dict):
+        return
+    top = sorted(((k, v) for k, v in mesure.items() if isinstance(v, (int, float)) and v > 0),
+                 key=lambda kv: kv[1], reverse=True)[:5]
+    if not top:
+        return
+    emo["repartition"] = [
+        {"emotion": _EMO_LIBELLES.get(str(k).lower(), str(k).capitalize()),
+         "pourcentage": round(float(v)),
+         "couleur": _EMO_COULEUR_PAR_NOM.get(str(k).lower(), _EMO_COULEURS[i % len(_EMO_COULEURS)])}
+        for i, (k, v) in enumerate(top)
+    ]
+    emo["dominante"] = emo["repartition"][0]["emotion"]
+
+
+def _texte_de(valeur):
+    """Objet {monologue: "..."} ou liste -> une phrase lisible."""
+    if isinstance(valeur, dict):
+        return " ".join(_texte_de(v) for v in valeur.values() if v).strip()
+    if isinstance(valeur, list):
+        morceaux = [_texte_de(v) for v in valeur if v]
+        return "".join(m + ("" if i == len(morceaux) - 1 else (" " if m[-1:] in ".!?…" else " ; "))
+                       for i, m in enumerate(morceaux)).strip()
+    return str(valeur or "").strip()
+
+
+# Champs du persona affichés comme une phrase par les écrans.
+_PERSONA_PHRASES = {"histoire_interieure", "message_a_lui_dire", "mission_cachee", "potentiel_non_exprime",
+                    "besoin_d_appartenance", "desir_de_legacy", "tension_existentielle", "vision_monde",
+                    "etat_esprit", "ombre_jungienne", "quete_de_sens", "langage_typique", "situation_vie"}
+
+
+def _recoller_persona(persona, cles_attendues):
+    """Recolle ce que l'IA a éclaté et que les écrans ne savent pas afficher.
+    Constaté le 24/11/2026 : « tension_existentielle »: « Tension entre : » suivi
+    d'une clé inventée « poles » contenant la liste ; « histoire_interieure »
+    rendu en objet {monologue}. Les deux disparaissaient de l'écran."""
+    if not isinstance(persona, dict):
+        return persona
+    # Phrases suspendues (« … : ») et listes orphelines, associées dans l'ordre :
+    # l'IA écrit les listes à la suite, parfois rangées en fin d'objet.
+    suspendues = [c for c, v in persona.items()
+                  if c in cles_attendues and isinstance(v, str) and v.rstrip().endswith(":")]
+    orphelines = [c for c, v in persona.items()
+                  if c not in cles_attendues and v and isinstance(v, (list, str, dict))]
+    for phrase, orpheline in zip(suspendues, orphelines):
+        persona[phrase] = persona[phrase].rstrip() + " " + _texte_de(persona.pop(orpheline))
+    for cle in _PERSONA_PHRASES:
+        if isinstance(persona.get(cle), (dict, list)):
+            persona[cle] = _texte_de(persona[cle])
+    return persona
+
+
+def _livrables_a_plat(data):
+    """{"livrables": [{"lecture_sujet": {...}}, ...]} -> {"lecture_sujet": {...}, ...}
+    (24/11/2026 : imbriqués ainsi, les cinq livrables disparaissaient de l'écran)."""
+    if isinstance(data, list):
+        data = {"livrables": data}
+    if not isinstance(data, dict):
+        return {}
+    imbriques = data.get("livrables")
+    if isinstance(imbriques, list):
+        for item in imbriques:
+            if isinstance(item, dict):
+                for cle, valeur in item.items():
+                    if isinstance(valeur, dict) and cle not in data:
+                        data[cle] = valeur
+        if all(isinstance(i, dict) and all(k in data for k in i) for i in imbriques):
+            data.pop("livrables")
+    return data
+
+
+# Listes de recommandations affichées comme des puces de texte.
+_RECO_LISTES = ("actions_prioritaires", "angles_narratifs", "risques_strategiques")
+
+
+def _puce(valeur):
+    """{"recit": "Le Mythe", "structure": "1. … 2. …"} -> "Le Mythe : 1. … 2. …"."""
+    if not isinstance(valeur, dict):
+        return valeur
+    morceaux = [_texte_de(v) for v in valeur.values() if v]
+    return " : ".join(m.rstrip(" :") for m in morceaux if m)
+
+
+def _etapes_lisibles(recos):
+    """Une étape {delai, action, livrable} garde son livrable dans le texte affiché."""
+    if not isinstance(recos, dict):
+        return recos
+    etapes = recos.get("prochaines_etapes")
+    for cle in _RECO_LISTES:
+        if isinstance(recos.get(cle), list):
+            recos[cle] = [_puce(v) for v in recos[cle] if v]
+    libelles = {"objectif": "Objectif", "vision": "Vision", "livrable": "Livrable", "indicateur": "Indicateur"}
+    if isinstance(etapes, list):
+        # ["cette_semaine:action", {"action": "…"}] -> [{"horizon": "cette semaine", "action": "…"}]
+        remises = []
+        for e in etapes:
+            m = re.match(r"^\s*([A-Za-zÀ-ÿ0-9_ ]+?)\s*:\s*action\s*$", e) if isinstance(e, str) else None
+            if m:
+                remises.append({"horizon": m.group(1).replace("_", " ").strip()})
+                continue
+            if isinstance(e, dict) and remises and isinstance(remises[-1], dict) \
+                    and set(remises[-1]) == {"horizon"} and not e.get("horizon"):
+                remises[-1].update(e)
+                continue
+            remises.append(e)
+        etapes = recos["prochaines_etapes"] = [e for e in remises if not (isinstance(e, dict) and set(e) == {"horizon"})]
+        for e in etapes:
+            if not isinstance(e, dict):
+                continue
+            texte = _texte_de(e.get("action") or "")
+            for cle in [k for k in e if k not in ("action", "delai", "horizon", "quand", "periode")]:
+                valeur = _texte_de(e.pop(cle))
+                if valeur:
+                    libelle = libelles.get(cle, cle.replace("_", " ").capitalize())
+                    texte = f"{texte.rstrip()} {libelle} : {valeur}" if texte else f"{libelle} : {valeur}"
+            if texte:
+                e["action"] = texte.strip()
+            # L'écran lit « horizon » ; l'IA écrit souvent « delai » ou « quand ».
+            if not e.get("horizon"):
+                for alias in ("delai", "quand", "periode"):
+                    if e.get(alias):
+                        e["horizon"] = _texte_de(e.pop(alias))
+                        break
+    return recos
+
+
+def _poids_honnete(persona, cluster_source, clusters):
+    """Le poids affiché est la taille mesurée du groupe quand elle existe ; sinon
+    il est présenté comme une estimation. Constaté le 24/11/2026 : sans groupe
+    mesuré, l'IA annonçait 42 % + 28 % + 34 % = 104 % de l'audience."""
+    if not isinstance(persona, dict):
+        return persona
+    persona["cluster_source"] = cluster_source  # l'IA ne renomme pas sa source
+    cluster = next((c for c in (clusters or [])
+                    if f"Cluster {c.get('cluster_id')}" == cluster_source), None)
+    if cluster and isinstance(cluster.get("pct"), (int, float)):
+        persona["poids"] = f"{round(cluster['pct'])}%"
+        persona["poids_mesure"] = True
+        return persona
+    brut = str(persona.get("poids") or "").strip()
+    persona["poids_mesure"] = False
+    if brut and "estim" not in brut.lower():
+        persona["poids"] = f"≈ {brut} (estimation)"
+    return persona
+
+
+def _distinct_names(personas):
+    """Dernier filet : deux personas ne portent jamais le même nom à l'écran."""
+    vus = {}
+    for p in personas:
+        if not isinstance(p, dict):
+            continue
+        nom = str(p.get("nom") or "").strip()
+        cle = nom.lower()
+        if nom and cle in vus:
+            metier = p.get("metier")
+            metier = metier[0] if isinstance(metier, list) and metier else metier
+            precision = str(metier or p.get("emotion_dominante_mesuree") or "").split("(")[0].strip()
+            p["nom"] = f"{nom} · {precision}" if precision else f"{nom} (variante)"
+        vus[cle] = True
     return personas
 
 
@@ -1411,9 +1664,9 @@ Reponds UNIQUEMENT avec ce JSON :
     # Repli temporaire (palier rapide) : voir commentaire sur main_a/main_b
     # plus haut — même compte Mistral, même blocage 403 tier_not_allowed.
     # 4000 : ministral-14b écrit plus long que mistral-small et tronquait à 2500.
-    text = call_llm(prompt, max_tokens=4000, fast=True, label="recommandations")
+    text = call_llm(prompt, max_tokens=5500, fast=True, label="recommandations")
     data = _parse_json(text)
-    return data.get('recommandations', {})
+    return _etapes_lisibles(data.get('recommandations', {}))
 
 
 # ─── ÉTAPE 2D : BRIEF GABRIEL (synthèse exécutive) ───────────────────────────
@@ -1581,21 +1834,21 @@ Reponds UNIQUEMENT avec ce JSON :
 {{
   "lecture_sujet": {{
     "conclusion": "comment l'audience a reçu ce sujet — non évident",
-    "indicateur_statistique": "ex: CRS moyen 0.73 — 68% des commentaires fortement liés au sujet",
+    "indicateur_statistique": "ex: 68% des commentaires sont fortement liés au sujet",
     "signaux": ["token1", "token2", "bigram1"],
     "interpretation": "explication comportementale : pourquoi ces signaux révèlent cette réception",
     "score_confiance": 0.82
   }},
   "ce_qui_rassemble": {{
     "conclusion": "le point de convergence le plus fort",
-    "indicateur_statistique": "ex: X% des commentaires favorables partagent les tokens Y et Z",
+    "indicateur_statistique": "ex: X% des commentaires favorables partagent les mots Y et Z",
     "signaux": ["signal1", "signal2", "signal3"],
     "interpretation": "ce que ce consensus révèle psychologiquement sur l'audience",
     "score_confiance": 0.75
   }},
   "ce_qui_divise": {{
     "conclusion": "la ligne de fracture principale",
-    "indicateur_statistique": "ex: polarisation σ=0.45, camps 38% vs 29%",
+    "indicateur_statistique": "ex: camps 38% vs 29%, audience nettement divisée",
     "signaux": ["signal1", "signal2"],
     "interpretation": "pourquoi cette fracture existe — besoin psychologique non satisfait",
     "score_confiance": 0.70
@@ -1620,13 +1873,21 @@ Reponds UNIQUEMENT avec ce JSON :
     # plus haut — même compte Mistral, même blocage 403 tier_not_allowed.
     text = call_llm(prompt, max_tokens=2000, fast=True, label="livrables_ia")
     try:
-        return _parse_json(text)
+        return _livrables_a_plat(_parse_json(text))
     except Exception as e:
         print(f"[GABRIEL] livrables_ia ERREUR parse : {e}")
         return {}
 
 
 # ─── INTERPRÉTATION PSYCHOLOGIQUE ────────────────────────────────────────────
+
+_INTERP_PSY_CLES = {"main_insight", "detected_mechanisms", "fears", "desires", "frustrations",
+                    "beliefs", "decision_drivers", "confidence_score", "rules_used"}
+
+
+_INTERP_SOC_CLES = {"main_insight", "detected_mechanisms", "group_dynamics", "cultural_codes", "social_tensions",
+                    "collective_beliefs", "community_markers", "confidence_score", "rules_used"}
+
 
 def _generate_interpretation_psychologique(main_data: dict, rag_psycho_context: str) -> dict:
     """
@@ -1682,11 +1943,17 @@ Réponds UNIQUEMENT en JSON valide, sans markdown :
   "decision_drivers": ["facteur décision 1", "facteur 2"],
   "confidence_score": 0.8,
   "rules_used": ["PSY-001", "PSY-003"]
-}}"""
+}}
+N'ajoute AUCUNE autre clé (pas de stratégies, leviers ni pièges : ils sont produits ailleurs).
+Chaque élément de liste tient en une phrase."""
 
     try:
-        text = call_llm(prompt, max_tokens=1800, fast=True, label="interp_psycho")
+        text = call_llm(prompt, max_tokens=2800, fast=True, label="interp_psycho")
         data = _parse_json(text)
+        # 24/11/2026 : le modèle ajoutait « actionable_strategies » / « actionable_levers »,
+        # jamais affichés, et débordait à chaque fois. On garde le schéma demandé.
+        if isinstance(data, dict):
+            data = {k: v for k, v in data.items() if k in _INTERP_PSY_CLES}
         if data and not data.get("parse_error"):
             print(f"[GABRIEL] Interprétation psychologique OK — insight: {str(data.get('main_insight',''))[:60]}")
             return data
@@ -1741,11 +2008,15 @@ Réponds UNIQUEMENT en JSON valide, sans markdown :
   "community_markers": ["marqueur communautaire 1", "marqueur 2"],
   "confidence_score": 0.8,
   "rules_used": ["SOC-003", "SOC-008"]
-}}"""
+}}
+N'ajoute AUCUNE autre clé (pas de stratégies, leviers ni plans de contenu : ils sont produits ailleurs).
+Chaque élément de liste tient en une phrase."""
 
     try:
-        text = call_llm(prompt, max_tokens=1800, fast=True, label="interp_socio")
+        text = call_llm(prompt, max_tokens=2800, fast=True, label="interp_socio")
         data = _parse_json(text)
+        if isinstance(data, dict):  # même dérive que l'interprétation psychologique
+            data = {k: v for k, v in data.items() if k in _INTERP_SOC_CLES}
         if data and not data.get("parse_error"):
             print(f"[GABRIEL] Interprétation socio-culturelle OK — insight: {str(data.get('main_insight',''))[:60]}")
             return data
@@ -1941,7 +2212,7 @@ def _compute_lexical_fields(valid, tfidf_tuples, n_valid, threshold=0.40):
             "words":    field_words[:6],
             "count":    len(field_cmts),
             "pct":      round(len(field_cmts) / n_valid * 100, 1),
-            "examples": [(c.get("text") or "")[:100] for c in field_cmts[:2]],
+            "examples": [excerpt(c.get("text"), 100) for c in field_cmts[:2]],
         })
 
     return sorted(fields, key=lambda x: -x["count"])[:6]
@@ -2110,12 +2381,13 @@ def _compute_dashboard(layer1, nlp_data, n_total, title=""):
 
     # 3. Signaux fréquents avec exemples
     _FRUSTRATION_SIGS = {"frustration", "méfiance", "rejet"}
-    _ATTENTE_SIGS     = {"besoin", "désir", "aspiration", "question", "preuve_demandée"}
+    # « confiance » et « opportunité » n'apparaissaient dans aucune colonne (24/11/2026).
+    _ATTENTE_SIGS     = {"besoin", "désir", "aspiration", "question", "preuve_demandée", "confiance", "opportunité"}
     _OBJECTION_SIGS   = {"objection"}
 
     sig_ex: dict = {}
     for c in valid:
-        txt = (c.get("text") or "")[:130]
+        txt = excerpt(c.get("text"), 130)
         for sig in c.get("signals", []):
             if sig == "aucun":
                 continue
@@ -2164,7 +2436,7 @@ def _compute_dashboard(layer1, nlp_data, n_total, title=""):
         count = sum(1 for c in valid if wl in (c.get("text") or "").lower())
         if count == 0:
             continue
-        ex = next(((c.get("text") or "")[:100]
+        ex = next((excerpt(c.get("text"), 100)
                    for c in valid if wl in (c.get("text") or "").lower()), "")
         sujets_recurrents.append({
             "mot":         word,
@@ -2362,7 +2634,7 @@ def _compute_dashboard(layer1, nlp_data, n_total, title=""):
     for c in valid:
         rr = _repetition_ratio(c.get("text") or "")
         if rr >= 0.30:
-            mockery_items.append({"text": (c.get("text") or "")[:100], "ratio": rr})
+            mockery_items.append({"text": excerpt(c.get("text"), 100), "ratio": rr})
     mockery_items.sort(key=lambda x: -x["ratio"])
     n_mock   = len(mockery_items)
     mock_pct = n_mock / n_valid
@@ -2383,7 +2655,7 @@ def _compute_dashboard(layer1, nlp_data, n_total, title=""):
     for c in valid:
         ic = _irony_incongruence(c.get("text") or "", c.get("sentiment_score", 0))
         if ic >= 0.40:
-            irony_items.append({"text": (c.get("text") or "")[:100], "incongruence": ic})
+            irony_items.append({"text": excerpt(c.get("text"), 100), "incongruence": ic})
     irony_items.sort(key=lambda x: -x["incongruence"])
     n_irony = len(irony_items)
     irony_signals = {
@@ -2630,6 +2902,7 @@ def analyze_comments(comments, brain_context="", video_context="", title="",
             kpis[k]["description"] = desc
 
     # ── ÉTAPES PARALLÈLES : Personas + Recommandations + Brief + Livrables IA + Interprétations
+    _aligner_emotions_sur_mesure(main_data, dashboard)
     _progress('llm_paralleles', 65)
     print("[GABRIEL] Personas + recommandations + brief + livrables IA + interprétations en parallèle...")
     personas = []
@@ -2638,6 +2911,7 @@ def analyze_comments(comments, brain_context="", video_context="", title="",
     livrables_ia = {}
     interp_psycho = {}
     interp_socio  = {}
+    courants      = {}
 
     _t_block = time.perf_counter()
 
@@ -2670,6 +2944,8 @@ def analyze_comments(comments, brain_context="", video_context="", title="",
             _generate_interpretation_psychologique, main_data, rag_psycho_context)
         fut_interp_socio = submit_with_financial_context(executor,
             _generate_interpretation_socioculturelle, main_data, rag_socio_context)
+        fut_courants = submit_with_financial_context(executor,
+            _courants_de_pensee, filtered, title)
 
         try:
             personas = fut_personas.result()
@@ -2714,6 +2990,13 @@ def analyze_comments(comments, brain_context="", video_context="", title="",
             print(f"[GABRIEL] Interprétation socio-culturelle ERREUR (non bloquant) : {e}")
         print(f"[PSYCHO_TIMING] llm_interpretation_socio={time.perf_counter()-_t_block:.2f}s")
 
+        try:
+            courants = fut_courants.result() or {}
+            print(f"[GABRIEL] Courants de pensée OK — {len(courants.get('courants', []))}")
+        except Exception as e:
+            courants = {}
+            print(f"[GABRIEL] Courants de pensée ERREUR (non bloquant) : {e}")
+
     # ── Brief : un seul réessai, une fois les autres appels terminés. Constaté le 09/11/2026 :
     # six « 429 » d'affilée (plafond de requêtes simultanées du plan Mistral) laissaient un résumé
     # vide, alors qu'un appel isolé aurait passé. Le drapeau permet de le dire au lieu de le taire.
@@ -2726,6 +3009,32 @@ def analyze_comments(comments, brain_context="", video_context="", title="",
         except Exception as e:
             print(f"[GABRIEL] Brief ERREUR (second essai) : {e}")
         brief_indisponible = not brief
+
+    # ── Seconde chance, appels isolés : aucune partie ne doit sortir vide sans
+    # avoir été retentée (24/11/2026 : recommandations, livrables et lecture
+    # socio-culturelle vides après une saturation Mistral).
+    def _second_essai(nom, fn, *args):
+        try:
+            time.sleep(4)
+            out = fn(*args) or {}
+            print(f"[GABRIEL] {nom} {'OK' if out else 'VIDE'} (second essai)")
+            return out
+        except Exception as e:
+            print(f"[GABRIEL] {nom} ERREUR (second essai) : {e}")
+            return {}
+    if not recommandations:
+        recommandations = _second_essai("Reco", _analyze_recommendations, filtered, brain_context, main_data, kpis)
+    if not livrables_ia:
+        livrables_ia = _second_essai("Livrables IA", _generate_livrables_ia, filtered, brain_context,
+                                     video_context, main_data, nlp_data, stat_deliverables, layer1_agg)
+    if not interp_psycho:
+        interp_psycho = _second_essai("Interprétation psychologique",
+                                      _generate_interpretation_psychologique, main_data, rag_psycho_context)
+    if not interp_socio:
+        interp_socio = _second_essai("Interprétation socio-culturelle",
+                                     _generate_interpretation_socioculturelle, main_data, rag_socio_context)
+    if not courants:
+        courants = _second_essai("Courants de pensée", _courants_de_pensee, filtered, title)
 
     # ── Montants inventés : seuls ceux des vrais commentaires ou du titre sont conservés.
     _bundle = _sans_montants_inventes({
@@ -2751,6 +3060,8 @@ def analyze_comments(comments, brain_context="", video_context="", title="",
     result['livrables_statistiques'] = livrables_statistiques
     result['nlp_signals']            = _nlp_signals
     result['dashboard']              = dashboard
+    # Courants de pensée : % = comptes de commentaires rattachés (core/thought_currents.py).
+    result['courants_de_pensee']     = courants
     if brief_indisponible:
         _meta['brief_indisponible'] = True
     result['meta']                   = _meta

@@ -64,3 +64,13 @@ frontend-react/node_modules/
 
 # Images d'inspiration design (captures tierces, pas du code du produit)
 design card /
+
+# Variables Stripe a coller sur Render (contient des secrets)
+render-stripe.env
+
+# Version mobile (frontend-mobile)
+frontend-mobile/node_modules/
+
+# Variables Umami a coller sur Render (secrets) et sauvegardes locales
+render-umami.env
+.backup-*.tgz

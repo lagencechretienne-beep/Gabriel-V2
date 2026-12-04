@@ -13,6 +13,7 @@ Les sorties alimentent le pipeline d'interprétation IA :
   → Gabriel interprète À PARTIR des signaux, pas librement.
 """
 
+from core.text_hygiene import excerpt
 import re
 import math
 import os
@@ -319,7 +320,7 @@ def cluster_comments(texts, comment_vecs=None, n_clusters=None):
             "size":        len(data["texts"]),
             "pct":         pct,
             "top_tokens":  top_toks,
-            "samples":     [t[:90] for t in data["texts"][:3]],
+            "samples":     [excerpt(t, 90) for t in data["texts"][:3]],
         })
 
     return labels, vecs, cluster_summary
@@ -510,9 +511,9 @@ def compute_pure_statistical_deliverables(layer1, nlp_data, comments):
         "avg_tokens_per_comment": lexical.get("avg_tokens_per_comment", 0),
         "lexical_richness": lexical.get("lexical_richness_ttr", 0),
         "indicateur_statistique": (
-            f"Vocabulaire : {lexical.get('vocabulary_size',0)} tokens uniques sur "
-            f"{lexical.get('total_tokens',0)} total. "
-            f"Densité moyenne : {lexical.get('avg_tokens_per_comment',0)} tokens/commentaire."
+            f"Vocabulaire : {lexical.get('vocabulary_size',0)} mots différents sur "
+            f"{lexical.get('total_tokens',0)} mots au total. "
+            f"Longueur moyenne : {lexical.get('avg_tokens_per_comment',0)} mots par commentaire."
         ),
         "score_confiance": 0.95,  # purement mesurable
     }
@@ -524,8 +525,8 @@ def compute_pure_statistical_deliverables(layer1, nlp_data, comments):
         "conclusion": f"{len(cluster_summary)} groupes comportementaux détectés",
         "clusters": cluster_summary,
         "indicateur_statistique": " | ".join(
-            f"Cluster {c['cluster_id']} : {c['pct']}% ({c['size']} commentaires) — "
-            f"tokens : {', '.join(c['top_tokens'][:3])}"
+            f"Groupe {int(c['cluster_id']) + 1} : {c['pct']}% ({c['size']} commentaires) — "
+            f"mots fréquents : {', '.join(c['top_tokens'][:3])}"
             for c in cluster_summary
         ),
         "score_confiance": 0.80 if len(cluster_summary) >= 2 else 0.50,
@@ -544,7 +545,7 @@ def compute_pure_statistical_deliverables(layer1, nlp_data, comments):
                 f"Lien fort (>0.65) : {relevance_dist.get('haute',0)} | "
                 f"Partiel (0.35–0.65) : {relevance_dist.get('moyenne',0)} | "
                 f"Faible (<0.35) : {relevance_dist.get('faible',0)} | "
-                f"Mean CRS : {relevance_dist.get('mean',0)}"
+                f"Pertinence moyenne : {relevance_dist.get('mean',0)}"
             ),
             "score_confiance": 0.95,
         }

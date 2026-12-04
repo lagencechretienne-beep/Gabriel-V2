@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#eeeeec" />
+    <title>Gabriel</title>
+    <link rel="icon" href="data:," />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Inter+Tight:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap" />
+    <!-- Clé d'idempotence exigée par le serveur avant tout appel payant (/analyze, /strategize, /context-chat…).
+         Même module que la version ordinateur ; en production, la page Flask le charge de la même façon. -->
+    <script type="module">
+      // Chargé à l'exécution (pas résolu par Vite) : le module est servi par Flask.
+      const idempotencyModule = "/static/js/gabriel-idempotency.js";
+      import(/* @vite-ignore */ idempotencyModule)
+        .then((m) => m.installGabrielIdempotency(window))
+        .catch(() => {});
+    </script>
+  </head>
+  <body>
+    <div id="gabriel-mobile-root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

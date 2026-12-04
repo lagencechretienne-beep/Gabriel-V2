@@ -1,0 +1,441 @@
+{
+ "analysis_id": "cd4d1b59-4d1",
+ "full_result": {
+  "analysis_id": "cd4d1b59-4d1",
+  "brief": {
+   "action": "Proposez-leur un plan d’action clair et chiffré, porté par des figures crédibles sur le terrain, qui lie émotion (récits humains) et réalisme (solutions tangibles) pour transformer leur espoir en résultats concrets et mesurables.",
+   "insight": "Ils veulent croire à une révolution douce et efficace, mais doutent que leurs aspirations puissent se concrétiser sans violence ou sans être diluées par les compromis politiques.",
+   "qui": "Ce sont des citoyens français en quête de reconnaissance politique qui se sentent invisibles par le système actuel, aspirant à passer de l’admiration passive pour un leader (Mélenchon) à un engagement concret (vote, militantisme), mais freinés par leur peur de voir leurs idéaux de justice sociale se transformer en chaos ou en échec."
+  },
+  "culturel": {
+   "visions_du_monde": "Une vision **révolutionnaire mais désenchantée** : ces utilisateurs aspirent à un changement radical des structures sociales, mais avec un cynisme latent envers les institutions traditionnelles, révélant une **crise de confiance systémique** dans les élites politiques."
+  },
+  "dashboard": {
+   "emotion_distribution": {
+    "admiration": 12.7,
+    "colere": 0.7,
+    "confusion": 58.7,
+    "enthousiasme": 2.0,
+    "espoir": 9.3,
+    "frustration": 8.0,
+    "joie": 6.7,
+    "mefiance": 1.3
+   },
+   "sentiment_distribution": {
+    "negative": 5.3,
+    "neutral": 74.0,
+    "positive": 20.7
+   },
+   "fiabilite": {
+    "commentaires_analyses": 150,
+    "commentaires_hors_sujet": 0,
+    "label_confiance": "Modérément fiable",
+    "niveau_confiance": 0.56,
+    "pct_hors_sujet": 2.7,
+    "total_commentaires": 150
+   }
+  },
+  "emotions": {
+   "besoins_sous_jacents": "Besoin de *reconnaissance symbolique* : ils veulent être *vus* comme des justes dans un monde injuste, et Mélenchon leur offre ce miroir."
+  },
+  "kpis": {
+   "alignement": {
+    "score": 55,
+    "label": "Bon"
+   },
+   "authenticite": {
+    "score": 77,
+    "label": "Authentique"
+   },
+   "engagement": {
+    "score": 100,
+    "label": "Exceptionnel"
+   },
+   "opportunite": {
+    "score": 53,
+    "label": "Modérée"
+   },
+   "persistance": {
+    "score": 37,
+    "label": "Modérée"
+   },
+   "polarisation": {
+    "score": 40,
+    "label": "Modérée"
+   }
+  },
+  "meta": {
+   "commentaires_analyses": 40,
+   "confidence_score": 0.56,
+   "dominant_emotion": "confusion",
+   "dominant_stance": "neutre",
+   "nlp_active": true,
+   "noise_ratio": 2.7,
+   "taux_filtrage": 26.7,
+   "total_commentaires": 150
+  },
+  "personas": [
+   {
+    "age": 42,
+    "archetype_jungien": "Guerrier (pour le combat) + Orphelin (sentiment d’abandon par le système) + Createur (envie de construire une alternative).",
+    "aspirations": [
+     "Être reconnu comme un acteur légitime du changement ('Qu’on nous écoute enfin, pas qu’on nous donne des miettes').",
+     "Créer une communauté solidaire locale où l’on s’entraide ('Un réseau où on se soutienne, pas où on se fait concurrence').",
+     "Voir des lois concrètes qui améliorent leur quotidien ('Pas des discours, des actes : SMIC à [montant à définir] net, logement déccent, santé gratuite')."
+    ],
+    "besoin_d_appartenance": "Une tribu qui combine la lutte collective et la création concrète ('Ni les syndicats traditionnels, ni les partis, mais quelque chose entre les deux').",
+    "biais_cognitifs": [
+     "Biais de confirmation",
+     "Seulement les informations qui confirment leur vision du monde (ex. : mépris pour Glucksmann = preuve que la gauche 'traditionnelle' est corrompue).",
+     "Effet de faux consensus",
+     "Surestime le nombre de personnes partageant leur colère ('Tout le monde pense comme moi').",
+     "Biais de négativité",
+     "Se concentre sur les échecs passés (ex. : 'Les autres partis ont toujours menti') et minimise les risques de Mélenchon."
+    ],
+    "ce_qui_le_ferait_acheter": [
+     "Un plan en 3 étapes avec des résultats immédiats ('D’ici 6 mois, voici ce qui changera pour vous').",
+     "Une preuve de mobilisation ('Si 500 000 personnes signent cette pétition, on aura un rendez-vous avec Mélenchon').",
+     "Un symbole fort ('Un geste visible : ex. : 'Le premier jour, on bloque les routes des riches')."
+    ],
+    "ce_qui_le_ferait_fuir": [
+     "Un discours trop technique ('Des chiffres, des pourcentages, on s’en fiche, on veut des solutions').",
+     "Une alliance perçue avec les élites ('Si Mélenchon marche avec les patrons, c’est fini').",
+     "Un manque de transparence ('S’il cache quelque chose, c’est qu’il a un plan pour nous trahir')."
+    ],
+    "cluster_grounded": false,
+    "cluster_grounding_reason": "aucun_cluster_mesure",
+    "cluster_source": "Cluster 0 (Neutre/Frustration)",
+    "confiance": 0.72,
+    "desir_de_legacy": "Laisser un quartier, une ville, ou même un pays où les gens ne meurent plus de froid, de faim, ou de désespoir, 'Un endroit où mes enfants pourront vivre sans avoir peur'.",
+    "desirs": [
+     "Desir d’un leader charismatique mais humble ('Quelqu’un qui parle comme Mélenchon, mais qui agit comme un ouvrier').",
+     "Desir de prouver sa valeur par l’action collective ('Monter une coopérative, un atelier auto-géré, pour montrer que ça marche').",
+     "Desir d’un récit qui donne du sens à leur sacrifice ('Pas juste survivre, mais construire quelque chose')."
+    ],
+    "déclencheurs_emotionnels": [
+     "Les témoignages de personnes en précarité ('Quand je vois des gens pleurer en disant 'je peux plus', ça me donne envie d’agir').",
+     "Les comparaisons internationales ('Pourquoi on a pas ça comme en Suède ?').",
+     "Les promesses non tenues des politiques ('Quand Macron dit 'on va faire ci', et après rien')."
+    ],
+    "emotion_dominante_mesurée": "Frustration (58%) teintée d’espoir (9%), un mélange de rage impuissante et de désir de justice immédiate.",
+    "frustrations": [
+     "L’invisibilisation des classes populaires dans les médias et les débats politiques ('On ne parle jamais de nous, sauf pour nous dire ce qu’on doit faire').",
+     "L’hypocrisie des élites économiques et politiques ('Ils disent une chose en public et font le contraire').",
+     "Le sentiment d’être utilisé comme variable d’ajustement ('On nous demande toujours de faire des sacrifices, jamais à eux')."
+    ],
+    "genre": "Homme/Femme (70% hommes, 30% femmes)",
+    "habitudes_digitales": [
+     "Consommation intensive de vidéos YouTube/TikTok sur les inégalités sociales ('Les documentaires qui montrent la réalité').",
+     "Participation active aux fils de commentaires sous les lives politiques ('Les débats en direct, c’est là que je vois qui ment').",
+     "Membre de groupes Facebook/Telegram militants ('On s’organise entre nous, pas avec les partis').",
+     "Évite les médias traditionnels ('TF1 et CNews, c’est du pipeau')."
+    ],
+    "histoire_interieure": {
+     "monologue": "'Je travaille dur, je paie mes impôts, et pourtant je peux pas me loger. Eux, les patrons, ils touchent des millions sans rien faire. Un jour, je vais leur montrer. Pas avec des mots, avec des actes. Mais comment ? Je sais pas. Peut-être en commençant par mon quartier. Si on se serre les coudes... Mais si les autres ont peur ? Si on échoue ? Non, je peux pas y penser. Il faut y aller.'"
+    },
+    "langage_typique": "'Les autres partis, c’est du vent. Mélenchon, au moins, il a le courage de dire les choses comme elles sont, même si après on va me dire que c’est utopique.'",
+    "message_a_lui_dire": "'Tu n’es pas seul dans cette colère. Et cette colère, c’est une force. Ensemble, on peut écrire les règles du jeu, pas pour les riches, mais pour nous.'",
+    "messages_impactants": [
+     "'Votre précarité n’est pas un hasard. C’est un système qui vous vole depuis des décennies. Et ce système, on peut le casser, pièce par pièce.'",
+     "'Imaginez un pays où vos enfants ne devront plus choisir entre manger et se chauffer. Ce pays, on peut le construire. Mais il faut commencer par vous organiser.'",
+     "'Les héros ne sont pas ceux qui parlent, mais ceux qui agissent. Et vous, vous êtes déjà en train d’agir, même si vous ne le voyez pas encore.'"
+    ],
+    "mission_cachee": "Devenir les architectes invisibles d’une nouvelle société, en prouvant que la solidarité peut remplacer la compétition, même dans un monde conçu pour l’individualisme.",
+    "métier": "Employé·e du secteur public ou privé précaire (SMIC, CDD, intérim), ouvrier·ère, fonctionnaire en désillusion, ou jeune actif·ve en précarité économique (freelance, auto-entrepreneur·e en difficulté)",
+    "nom": "Les Gardiens de l'Espoir Radical",
+    "objection_principale": "'C’est trop idéaliste, ça ne marchera jamais. Les riches ne lâcheront rien.'",
+    "objections_a_lever": [
+     "'C’est trop tard, on a déjà perdu.' → Réponse : 'Non. Le système est fragile. Chaque grève, chaque manifestation, chaque vote, c’est un coup de marteau dans son mur.'",
+     "'Mélenchon va trahir comme les autres.' → Réponse : 'Regardez ses votes, ses discours, ses alliances. Lui, il dit les choses avant les autres. Est-ce que c’est parfait ? Non. Mais est-ce qu’il est honnête ? Oui.'",
+     "'Je suis trop seul pour faire la différence.' → Réponse : 'Vous n’êtes pas seul. Il y a des millions comme vous. Et ensemble, même les montagnes bougent.'"
+    ],
+    "ombre_jungienne": "Peur secrète de l’échec révolutionnaire : 'Et si on se bat pour rien ?' et mépris inconscient envers ceux qui 'ne comprennent pas' leur colère (famille, amis modérés).",
+    "peurs": [
+     "Peur de l’échec de Mélenchon en 2027 ('Et si on se bat pour rien ?'), qui se transforme en cynisme ('De toute façon, ça changera rien').",
+     "Peur de la violence sociale ('Si on pousse trop, ça va dégénérer, comme en 68').",
+     "Peur de l’isolement ('Si je montre ma colère, on va me traiter de radical')."
+    ],
+    "poids": "45%",
+    "potentiel_non_exprimé": "Capacité à organiser des réseaux de résistance locale (coopératives, ateliers auto-gérés, systèmes d’entraide) qui pourraient inspirer un mouvement national, mais bloqué par la peur de l’échec et le manque de modèles concrets.",
+    "preuve_attendue": [
+     "Des témoignages concrets de personnes ayant bénéficié de mesures similaires ailleurs (ex. : 'En Espagne, le logement social a été rendu gratuit, regardez les résultats').",
+     "Un calendrier précis avec des étapes intermédiaires ('D’ici 2027, on aura fait passer le SMIC à X, voici comment').",
+     "Des preuves de mobilisation massive ('Si 10 millions de gens manifestent, les politiques ne pourront plus ignorer')."
+    ],
+    "quête_de_sens": "Devenir un acteur concret de la refondation sociale, même à petite échelle, pour prouver que le système peut être brisé, sans tomber dans la violence ou l’illusion.",
+    "rapport_argent": {
+     "comportement": "Économie de survie (achats en promo, réparation plutôt qu’achat neuf), mais dépenses impulsives pour des causes ('J’ai pas les moyens, mais je donne à une association').",
+     "contradiction": "Veut des impôts pour les riches ('C’est juste !'), mais refuse de payer plus ('Moi, je suis déjà à la limite').",
+     "perception": "L’argent est un outil de pouvoir ('Les riches en ont trop, nous en avons pas assez')."
+    },
+    "rapport_autorité": {
+     "comportement": "Recherche d’autorités alternatives (réseaux sociaux, groupes WhatsApp, assemblées populaires).",
+     "exception": "Respect pour les leaders qui 'parlent vrai' (Mélenchon, mais aussi des figures locales comme des syndicalistes ou des militants associatifs).",
+     "perception": "Mépris pour les 'experts' ('Ils ont des diplômes, mais ils comprennent rien à la vie')."
+    },
+    "signaux_mesurés": [
+     "sacrifice",
+     "riches",
+     "impôts",
+     "réalité vécue",
+     "témoignages",
+     "urgence sociale",
+     "programme clair",
+     "honnête",
+     "couilles",
+     "stop",
+     "révolution douce",
+     "gardiens",
+     "France en résistance",
+     "Moses moderne",
+     "tortue accélère",
+     "bénévoles",
+     "patrons"
+    ],
+    "situation_vie": {
+     "famille": "Couple avec enfants (souvent 2) ou célibataire avec charge parentale. Parents souvent en situation de précarité ou retraités dépendants financièrement.",
+     "finances": "Budget serré avec des dépenses contraintes élevées (loyer, énergie, santé). Revenus insuffisants pour épargner ou faire face aux imprévus. Endettement latent (crédits revolving, retards de paiement).",
+     "lieu": "Banlieue périurbaine, petite ville industrielle en déclin, ou quartier populaire des grandes villes (Lyon, Marseille, Lille, Nantes). Logement souvent surpeuplé ou mal isolé.",
+     "santé": "Stress chronique, troubles du sommeil, fatigue physique due aux conditions de travail ou à la charge mentale. Accès limité aux soins (mutuelle incomplète ou inexistante)."
+    },
+    "tension_existentielle": "Tension entre 'Je veux tout casser' (colère révolutionnaire) et 'Je veux construire quelque chose de durable' (désir de sens). Risque de basculer dans le cynisme ou l’activisme stérile.",
+    "vision_monde": "Le monde est un champ de bataille invisible où les riches dictent les règles, et nous sommes les soldats oubliés d’une guerre dont personne ne parle vraiment.",
+    "état_esprit": {
+     "cognitif": "Dissonance cognitive aiguë entre la réalité vécue (précarité, injustice) et les discours politiques traditionnels (perçus comme déconnectés). Pensée binaire : 'Soit on est du côté des opprimés, soit on est complice.'",
+     "volontaire": "Envie d’agir concrètement, mais paralysie par l’ampleur du système à combattre. Sentiment d’impuissance face aux élites, mais désir de 'faire bouger les lignes' à leur échelle.",
+     "émotionnel": "Colère froide masquée par un humour noir ou des réactions excessives (ex. : 'MDR' pour Marine Le Pen). Espoir fragile mais tenace, nourri par des moments de mobilisation collective (manifestations, débats)."
+    }
+   },
+   {
+    "age": 42,
+    "aspirations": [
+     "Aspiration *collective* : **Créer une ‘France des gens normaux’ où les décisions se prennent en assemblée, pas dans les salons parisiens.**",
+     "Aspiration *individuelle* : **Être enfin *vu* par ceux qui gouvernent, pas juste *utilisé* comme électorat.**",
+     "Aspiration *symbolique* : **Que leurs enfants grandissent dans un pays où l’école ne soit pas une loterie sociale.**"
+    ],
+    "biais_cognitifs": [
+     "Biais de négativité amplifié (*‘Les autres partis sont tous pourris’*)",
+     "Effet de halo inversé (*‘Un seul bon argument = programme parfait’*)",
+     "Biais de confirmation (*‘Mélenchon a raison parce que je veux qu’il ait raison’*)",
+     "Aversion à la perte (*‘Perdre du temps à voter pour un autre = trahir la cause’*)"
+    ],
+    "cluster_grounded": false,
+    "cluster_grounding_reason": "aucun_cluster_mesure",
+    "cluster_source": "hybride",
+    "desirs": [
+     "Desir *inconscient* : **Devenir le *soldat anonyme* d’une révolution qui ne porte pas son nom.** (Besoin de martyre collectif)",
+     "Desir *concret* : **Un revenu garanti pour les familles, même si ça signifie moins de croissance pour les actionnaires.**",
+     "Desir *symbolique* : **Que leur voix soit *littéralement* écrite dans la loi (ex: ‘Droit à la dignité’ dans la Constitution).**"
+    ],
+    "emotion_dominante_mesuree": "frustration (80%) + espoir conditionnel (20%)",
+    "frustrations": [
+     "Frustration *économique* : **‘On nous dit de serrer la ceinture pendant que les patrons se remplissent les poches.’** (Contradiction vécue entre discours et réalité)",
+     "Frustration *politique* : **‘Les promesses se transforment toujours en miettes.’** (Trahison perçue des précédents engagements)",
+     "Frustration *identitaire* : **‘On nous traite de chômeurs paresseux alors qu’on bosse deux jobs.’** (Reconnaissance sociale niée)"
+    ],
+    "genre": "Homme/Femme (majorité masculine)",
+    "habitudes_digitales": [
+     "Consommation *asynchrone* : Regarde les vidéos en accéléré (x1.5) pour *capturer les infos clés*, puis les re-regarde en slow-mo pour les *détails émotionnels*.",
+     "Partage *tribale* : Like/commente en bloc sur les posts de figures comme *Hugo Clément* ou *Olivier Faure*, mais *supprime les commentaires* s’ils sont trop techniques.",
+     "Sources fiables"
+    ],
+    "langage_typique": "*‘Enfin un qui parle comme nous, pas comme ces messieurs en costard qui nous prennent pour des cons.’*",
+    "métier": "Ouvrier qualifié, employé du secteur public ou indépendant préccaire (artisan, freelance)",
+    "nom": "Les Gardiens de l'Urgence Sociale",
+    "objection_principale": "**‘Comment faire confiance à un système qui nous a toujours menti ?’** (Preuve demandée : *des résultats tangibles en 6 mois*, pas des promesses)",
+    "ombre_jungienne": {
+     "archétype_rejete": "L’*Orphelin* (crainte d’être abandonné par le système ou par leur propre communauté si ils osent trop exiger)",
+     "face_cachee": "Peur viscérale de l’échec collectif (*‘Et si on se fait encore avoir ?’*). Croyance inconsciente que *le système est trop fort pour eux* → culpabilité si ils échouent, rage si ils réussissent ‘trop’",
+     "mécanisme_de_defense": "Dénigrement des autres options (*‘Glucksmann, une catastrophe’*) pour éviter de devoir choisir par eux-mêmes"
+    },
+    "peurs": [
+     "Peur *existielle* : **‘Et si on se bat pour rien ?’** (Crainte d’un réveil brutal après 2027)",
+     "Peur *pratique* : **‘Si Mélenchon gagne, est-ce que ça va empirer avant d’aller mieux ?’** (Syndrome de l’arroseur arrosé)",
+     "Peur *sociale* : **‘Si je montre trop mon soutien, je vais me faire blacklister.’** (Paranoïa post-2016)"
+    ],
+    "poids": "34%",
+    "preuve_attendue": [
+     "Démonstration *immédiate* : **Expropriation d’un palace pour loger 1000 SDF filmée en direct.**",
+     "Preuve *sociale* : **Témoignages vidéo de patrons qui acceptent de payer plus d’impôts ‘parce que c’est juste’.**",
+     "Preuve *symbolique* : **Un ministre issu de leur milieu (ex: un ouvrier, un chômeur de longue durée) qui parle *leur langage*, pas celui des cabinets.**"
+    ],
+    "quête_de_sens": "*Devenir les architectes invisibles d’une France où personne ne meurt de faim dans un pays riche, même si c’est eux qui paient le prix.*",
+    "rapport_argent": {
+     "contradiction": "Prêts à payer plus d’impôts *si c’est pour aider les autres*, mais refusent catégoriquement de *subventionner les riches*.",
+     "perception": "**L’argent est un outil de pouvoir, pas une fin.** Mais ils haïssent ceux qui en ont *trop* sans *donner* en retour.",
+     "tabou": "**Parler d’économie est un acte de trahison.** (‘Tu es de leur côté maintenant ?’)"
+    },
+    "rapport_autorite": {
+     "attente_vers_Mélenchon": "**Il doit incarner à la fois le *sage* (celui qui sait) et le *guerrier* (celui qui frappe).** Pas de discours technique, que des métaphores martiales (*‘On va leur prendre leur butin’*).",
+     "perception_des_experts": "**Les économistes sont des complices, les médias des menteurs.** La seule autorité légitime est *le peuple assemblé*."
+    },
+    "signaux_mesures": [
+     "sacrifice des pauvres",
+     "riches n’ont pas envie de payer",
+     "réalité vécue",
+     "urgence sociale",
+     "programme clair",
+     "honnête et a les couilles",
+     "témoignages des gens",
+     "politicards",
+     "France en résistance",
+     "révolution douce",
+     "tortue accélère",
+     "Glucksmann catastrophe",
+     "Mélenchon Moses moderne"
+    ],
+    "situation_vie": {
+     "famille": "Couple avec 1-2 enfants, ou célibataire avec charge parentale partagée ; souvent parent d’un adolescent en quête de sens",
+     "finances": "Budget serré avec revenus irréguliers (CDD, intérim) ou salaire fixe mais insuffisant pour joindre les deux bouts. Épargne de précaution nulle ou symbolique",
+     "lieu": "Banlieue périurbaine ou petite ville industrielle (Nord, Est, Grand Ouest), logement social ou maison modeste en zone tendue",
+     "santé": "Stress chronique, troubles du sommeil, consommation modérée d’alcool ou de médicaments en automédication"
+    },
+    "vision_monde": "*La France est un navire qui coule, et Mélenchon est le seul capitaine qui crie ‘À l’eau !’ au lieu de vendre des gilets de sauvetage à prix d’or.*",
+    "état_esprit": {
+     "cognitif": "Hypervigilance aux injustices systémiques + paralysie décisionnelle face à l’ampleur des problèmes. Pensée binaire : *soit on révolutionne, soit on sombre*",
+     "volonté": "Énergie explosive en mode *tribale* (réunions, manifestations) mais épuisement rapide en solo. Besoin de leaders qui *agissent sans attendre*",
+     "émotionnel": "Colère froide (pas explosive) envers les élites, mélangée à une honte diffuse de ne pas *faire assez* pour changer les choses"
+    }
+   }
+  ],
+  "psychologie": {
+   "frustrations": [
+    "Impuissance face aux inégalités",
+    "Manipulation perçue des élites",
+    "Discours creux des autres partis",
+    "Lenteur des réformes",
+    "Sentiment d’être ignorés"
+   ],
+   "peurs_implicites": [
+    "Être trahis par un nouveau pouvoir",
+    "Vivre dans un monde sans espoir",
+    "Devenir complice d’un système oppressif",
+    "Rater le dernier train du changement"
+   ],
+   "besoins_identitaires": "Besoin de se définir comme *justes parmi les injustes* : leur identité est *liée à leur opposition au système* et à leur soutien à un sauveur."
+  },
+  "aspirations": {
+   "ambitions": [
+    "Voir Mélenchon président en 2027",
+    "Être les *premiers bénéficiaires* d’une France plus juste",
+    "Créer des *communautés locales* de résistance bienveillante",
+    "Influencer les lois pour qu’elles *servent le peuple*",
+    "Rendre la politique *à nouveau désirable* pour les jeunes"
+   ]
+  },
+  "top_comments": [
+   {
+    "author": "@cuauhmeltzbianchi4043",
+    "comment_id": "UgwIvNky3zyg8r_8Nst4AaABAg",
+    "external_comment_id": "UgwIvNky3zyg8r_8Nst4AaABAg",
+    "likes": 4550,
+    "published_at": "2026-11-16T22:14:57Z",
+    "reply_count": 131,
+    "text": "Arrêtez de parler de Mélenchon dans les commentaires j'arrive pas à tout liker",
+    "updated_at": "2026-11-16T22:14:57Z",
+    "video_id": "omQ6RQwV_vo"
+   },
+   {
+    "author": "@benjaeden8516",
+    "comment_id": "Ugy-5k7RH-aaRVWSBXx4AaABAg",
+    "external_comment_id": "Ugy-5k7RH-aaRVWSBXx4AaABAg",
+    "likes": 2691,
+    "published_at": "2026-11-17T00:31:59Z",
+    "reply_count": 89,
+    "text": "quand t as une doudoune sans manche entre ta chemise et ta veste de costard, t'es direct disqualifié",
+    "updated_at": "2026-11-17T00:31:59Z",
+    "video_id": "omQ6RQwV_vo"
+   },
+   {
+    "author": "@citizenDjam",
+    "comment_id": "UgwD1oIa43CBL4OxedF4AaABAg",
+    "external_comment_id": "UgwD1oIa43CBL4OxedF4AaABAg",
+    "likes": 1970,
+    "published_at": "2026-11-16T22:50:43Z",
+    "reply_count": 140,
+    "text": "Si les commentaires faisaient office de sondages, le vieux gagnerais à 99%",
+    "updated_at": "2026-11-16T22:50:43Z",
+    "video_id": "omQ6RQwV_vo"
+   },
+   {
+    "author": "@cyel1712",
+    "comment_id": "Ugwuud8QvG6AGRDhvYF4AaABAg",
+    "external_comment_id": "Ugwuud8QvG6AGRDhvYF4AaABAg",
+    "likes": 1377,
+    "published_at": "2026-11-16T22:15:48Z",
+    "reply_count": 42,
+    "text": "Glucksmann qui n'a cessé de mettre en avant les gens qui dorment dans la rue, exactement la même promesse facile que Macron en 2017 et qui au final est davantage un slogan plutôt qu'un plan véritablement clair et établi. On voit ce que ça a donné...",
+    "updated_at": "2026-11-17T00:21:35Z",
+    "video_id": "omQ6RQwV_vo"
+   },
+   {
+    "author": "@mohamedattari5757",
+    "comment_id": "UgznihMHjNtgNKWlckR4AaABAg",
+    "external_comment_id": "UgznihMHjNtgNKWlckR4AaABAg",
+    "likes": 1068,
+    "published_at": "2026-11-16T22:23:31Z",
+    "reply_count": 23,
+    "text": "Glucksmann le naufrage",
+    "updated_at": "2026-11-16T22:23:31Z",
+    "video_id": "omQ6RQwV_vo"
+   },
+   {
+    "author": "@gabf4082",
+    "comment_id": "UgxlyTBgWk1JVrr_nUh4AaABAg",
+    "external_comment_id": "UgxlyTBgWk1JVrr_nUh4AaABAg",
+    "likes": 955,
+    "published_at": "2026-11-17T13:45:49Z",
+    "reply_count": 21,
+    "text": "Retailleau qui propose aux mères célibataires qui ont du mal à joindre les 2 bouts, de travailler un peu plus pour gagner 300€ de plus par mois, argent qui va partir dans les frais de garde.",
+    "updated_at": "2026-11-17T13:45:49Z",
+    "video_id": "omQ6RQwV_vo"
+   },
+   {
+    "author": "@gult3",
+    "comment_id": "Ugwz7pRjd1AWTwwNpEB4AaABAg",
+    "external_comment_id": "Ugwz7pRjd1AWTwwNpEB4AaABAg",
+    "likes": 907,
+    "published_at": "2026-11-17T15:53:23Z",
+    "reply_count": 28,
+    "text": "Glucksmann réussit l'exploit de ralentir le temps quand il parle... C'est un délire.",
+    "updated_at": "2026-11-17T15:53:23Z",
+    "video_id": "omQ6RQwV_vo"
+   },
+   {
+    "author": "@mP-zu8pw",
+    "comment_id": "UgxGWmjoFmAsqWDlMp94AaABAg",
+    "external_comment_id": "UgxGWmjoFmAsqWDlMp94AaABAg",
+    "likes": 885,
+    "published_at": "2026-11-16T23:28:46Z",
+    "reply_count": 26,
+    "text": "bravo Mélenchon le seul crédible et sérieux...",
+    "updated_at": "2026-11-16T23:28:46Z",
+    "video_id": "omQ6RQwV_vo"
+   },
+   {
+    "author": "@BabaGaYa3",
+    "comment_id": "UgzvRyKUwCC_1-4P9Tt4AaABAg",
+    "external_comment_id": "UgzvRyKUwCC_1-4P9Tt4AaABAg",
+    "likes": 674,
+    "published_at": "2026-11-17T10:05:53Z",
+    "reply_count": 37,
+    "text": "Elle ment ! Elle a voté contre toutes les mesures qui pouvaient améliorer nos existences...",
+    "updated_at": "2026-11-17T10:05:53Z",
+    "video_id": "omQ6RQwV_vo"
+   },
+   {
+    "author": "@ClaudeFacultati",
+    "comment_id": "UgzpeCmNXrex95S_6e54AaABAg",
+    "external_comment_id": "UgzpeCmNXrex95S_6e54AaABAg",
+    "likes": 669,
+    "published_at": "2026-11-16T23:30:08Z",
+    "reply_count": 17,
+    "text": "Trés bonne prestation de M. Mélenchon à mon avis, il est surprenant !",
+    "updated_at": "2026-11-16T23:30:08Z",
+    "video_id": "omQ6RQwV_vo"
+   }
+  ],
+  "video_context": "L'INTÉGRALE : Le Grand Débat avec G.Attal, R.Glucksmann, M. Le Pen, J-L.Mélenchon et B.Retailleau — LCI",
+  "source_label": "YouTube"
+ }
+}

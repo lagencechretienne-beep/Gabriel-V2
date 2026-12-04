@@ -21,6 +21,8 @@ RESPONSIBILITIES
 
 from __future__ import annotations
 
+from core.text_hygiene import excerpt
+
 import json
 import re
 import unicodedata
@@ -226,7 +228,7 @@ def _evidence(cross_result: Mapping[str, Any]) -> Dict[str, Any]:
             "title": profile["title"],
             "comments": profile["comments"],
             "signals": {dim: [s["label"] for s in values] for dim, values in profile["dimensions"].items() if values},
-            "examples": [str(e.get("text") or "")[:220] for e in (source.get("evidence") or [])[:6] if isinstance(e, Mapping)],
+            "examples": [excerpt(e.get("text"), 220) for e in (source.get("evidence") or [])[:6] if isinstance(e, Mapping)],
         })
     return {"sources": rows}
 

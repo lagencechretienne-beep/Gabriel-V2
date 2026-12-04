@@ -31,7 +31,8 @@ prefer_ipv4()
 
 from core.orchestrator import Gabriel
 from core.llm_client import model_for_tier as _llm_model_for_tier
-from core.admin_access import is_admin_user
+from core.admin_access import is_admin_user, is_admin_user_id
+from core.text_hygiene import clean_analysis
 from core.llm_budget import (
     MistralBudgetConfigurationError,
     MistralBudgetGuard,
@@ -428,6 +429,8 @@ def _deduct_legacy_credits(user_id, credits, reason):
     """
     if provider_cost_guard_enabled() and credit_ledger_enabled():
         return None
+    if is_admin_user_id(user_id):
+        return None  # administrateur : usage illimité, le solde n'est jamais débité
     return _db.deduct_credits(user_id, credits, reason=reason)
 
 
@@ -497,6 +500,7 @@ _RL_CREATOR     = os.environ.get('RATE_LIMIT_CREATOR',    '30 per hour')
 _RL_CHAT        = os.environ.get('RATE_LIMIT_CHAT',       '60 per hour')
 _RL_EXPORT_PDF  = os.environ.get('RATE_LIMIT_EXPORT_PDF', '10 per hour')
 _RL_VOICE       = os.environ.get('RATE_LIMIT_VOICE',      '60 per hour')
+_RL_PREVIEW     = os.environ.get('RATE_LIMIT_PREVIEW',    '120 per hour')
 
 from core.security import limiter, rate_limit as _rl
 
@@ -1068,10 +1072,17 @@ def strategy_studio_publish():
     return jsonify({'success': True, 'published': settings, 'version': row.get('version')})
 
 
+def _is_preview_request():
+    """« Vérifier le lien » : un aperçu sans analyse, qui ne coûte aucun crédit."""
+    body = request.get_json(silent=True)
+    return isinstance(body, dict) and bool(body.get('preview_only'))
+
+
 @app.route('/api/v2/agents/psychologue/analyze', methods=['POST'])
 @app.route('/analyze', methods=['POST'])
 @login_required_api
-@_rl(_RL_ANALYZE)
+@_rl(_RL_ANALYZE, exempt_when=_is_preview_request)           # lancer une analyse : 10 par heure
+@_rl(_RL_PREVIEW, exempt_when=lambda: not _is_preview_request())  # vérifier un lien : limite à part
 def analyze():
     """
     Pipeline 1 — Analyse Psychologique.
@@ -1245,7 +1256,7 @@ def analyze():
                             key=lambda c: c.get('likes', 0), reverse=True
                         )[:10],
                     }
-                _jobs[job_id].setdefault('partial', {})[key] = payload
+                _jobs[job_id].setdefault('partial', {})[key] = clean_analysis(payload)
                 print(f"[JOB] partial_ready key={key} job_id={job_id}")
 
             try:
@@ -1258,6 +1269,7 @@ def analyze():
                                             progress_cb=_on_progress,
                                             partial_cb=_on_partial)
                 print(f"[PSYCHO_TIMING] analyze_comments_total={(result.get('_timing') or {}).get('total')}s")
+                result = clean_analysis(result)  # traduit le jargon technique en français courant
 
                 _psycho_cache[analysis_id] = {
                     'psycho':        result,
@@ -2284,6 +2296,50 @@ def createur_page():
     return resp
 
 
+# ─── Version mobile (frontend-mobile, servie à /m) ───────────────────────────
+# Inactive tant que MOBILE_VERSION_ENABLED n'est pas « true » (voir core/mobile_view.py).
+from core import mobile_view as _mobile_view
+
+
+@app.before_request
+def _mobile_redirect():
+    """Renvoie les TÉLÉPHONES vers /m depuis les pages d'application ; l'utilisateur garde le choix (?vue=)."""
+    if _mobile_view.should_redirect(os.environ, request.path, request.method,
+                                    request.headers.get('User-Agent', ''), request.args, request.cookies):
+        return redirect('/m')
+    return None
+
+
+@app.after_request
+def _mobile_remember_view(response):
+    """?vue=ordinateur mémorise la version ordinateur ; ?vue=mobile l'efface."""
+    if not _mobile_view.is_enabled(os.environ):
+        return response
+    choice = _mobile_view.requested_view(request.args)
+    if choice == 'ordinateur':
+        response.set_cookie(_mobile_view.VIEW_COOKIE, 'ordinateur', max_age=_mobile_view.VIEW_COOKIE_MAX_AGE,
+                            samesite='Lax', secure=request.is_secure, httponly=True)
+    elif choice == 'mobile':
+        response.delete_cookie(_mobile_view.VIEW_COOKIE)
+    return response
+
+
+@app.route('/m')
+@app.route('/m/<path:_suite>')
+@login_required
+def mobile_page(_suite=''):
+    """Application mobile (React, navigateur seul). 404 tant que la version mobile n'est pas activée."""
+    if not _mobile_view.is_enabled(os.environ):
+        return ('', 404)
+    # Réservé aux téléphones : ordinateur et tablette gardent leur propre version.
+    if not _mobile_view.is_phone(request.headers.get('User-Agent', '')):
+        return redirect('/orchestrateur?vue=ordinateur')
+    user = current_user() or {}
+    resp = make_response(render_template('gabriel_mobile.html', current_user=user))
+    resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate'
+    return resp
+
+
 @app.route('/orchestrateur')
 @login_required
 def orchestrateur_page():
@@ -3262,6 +3318,7 @@ def load_history_entry(analysis_id):
     full = entry.get('full_result') or (entry.get('data') or {}).get('full_result')
     if not full:
         return jsonify({'success': False, 'error': 'Données complètes non disponibles'}), 404
+    full = clean_analysis(full)  # nettoie aussi les analyses enregistrées avant ce correctif
 
     # Remettre en cache pour permettre /strategize dessus (user_id obligatoire)
     _psycho_cache[analysis_id] = {

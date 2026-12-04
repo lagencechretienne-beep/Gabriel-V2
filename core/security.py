@@ -41,13 +41,31 @@ except ImportError:
     _LIMITER_AVAILABLE = False
 
 
-def rate_limit(limit_string):
+def _is_admin_session():
+    """Vrai pour un administrateur connecté (identifiant interne uniquement, jamais l'e-mail).
+    Les administrateurs ne sont pas soumis aux limites par heure."""
+    try:
+        from flask import session
+        from core.admin_access import is_admin_user_id
+        return is_admin_user_id(session.get('user_id'))
+    except Exception:
+        return False
+
+
+def rate_limit(limit_string, exempt_when=None):
     """Décorateur de rate-limit conditionnel — no-op si flask-limiter est
     absent ou RATE_LIMIT_ENABLED=false (utile en dev)."""
     def decorator(f):
         if not _RATE_LIMIT_ENABLED or not _LIMITER_AVAILABLE or not limiter:
             return f
-        return limiter.limit(limit_string)(f)
+        def _exempt():
+            if _is_admin_session():
+                return True
+            try:
+                return bool(exempt_when and exempt_when())
+            except Exception:
+                return False
+        return limiter.limit(limit_string, exempt_when=_exempt)(f)
     return decorator
 
 # ─── Limites d'entrée ─────────────────────────────────────────────────────────

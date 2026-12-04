@@ -125,7 +125,11 @@ class RetryPolicy:
 
 # Politique historique du pipeline Psychologue : forte pression de parallélisme
 # (jusqu'à 6 appels simultanés), donc réessais nombreux avec backoff.
-RETRY_RESILIENT = RetryPolicy(max_attempts=6, exponential=True, jitter=True)
+# 24/11/2026 : six essais ne couvraient que ~31 s ; la fenêtre de débit Mistral
+# restait fermée ~35 s après les gros appels, et recommandations, livrables et
+# interprétation socio-culturelle sortaient vides. Huit essais plafonnés à 30 s
+# couvrent ~90 s. Une requête refusée n'est pas facturée.
+RETRY_RESILIENT = RetryPolicy(max_attempts=8, exponential=True, jitter=True, max_delay=30.0)
 
 # Politique de Stratège / Créateur : appels isolés, réessais patients.
 # Constaté le 09/11/2026 : un seul réessai à 4 s ne suffisait pas face au plafond de requêtes du plan
@@ -525,6 +529,12 @@ def complete(prompt: str, *, tier: str = "deep", max_tokens: int = 5000,
                 print(f"[LLM_TRUNCATION] label={label or '?'} model={response.model} max_tokens={max_tokens} "
                       f"completion_tokens={response.completion_tokens} "
                       f"— réponse coupée, JSON probablement incomplet")
+            # 24/11/2026 : Mistral a rendu finish_reason=error après 328 mots-machine ;
+            # la réponse, à moitié écrite, vidait marketing, démographie et marchés
+            # cachés. On réessaie comme une erreur serveur ; au dernier essai, on
+            # rend ce qu'on a plutôt que de faire échouer toute l'analyse.
+            if response.finish_reason == "error" and attempt < retry.max_attempts - 1:
+                raise ProviderHTTPError(503, "réponse interrompue par le fournisseur (finish_reason=error)")
             # Texte écrit par l'IA : jamais de tiret de ponctuation (voir core/typographie.py).
             response.text = retirer_tirets(response.text)
             return response
