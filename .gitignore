@@ -36,6 +36,8 @@ history.json
 # design_recipe_gaps.json) : ce sont les données business réelles des comptes,
 # elles ne doivent jamais partir sur GitHub.
 data/
+# Exception : dans l'application mobile, « data » désigne du code source (pas des données d'utilisateurs).
+!frontend-mobile/src/data/
 
 # Base de données locale
 *.db
