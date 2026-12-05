@@ -9,6 +9,7 @@ import { ExampleBadge, UnderstandingLists, VoiceWave } from "./StrategyPrimitive
 import { VoiceMode, type IncomingSpeech } from "./VoiceMode";
 import { PersonalPhotoField } from "./PersonalPhotoField";
 import { cn } from "@/lib/utils";
+import { NightCard } from "@/components/immersive/Immersive";
 
 type VoiceState = "idle" | "listening" | "unavailable";
 type RecognitionResult = { readonly 0: { transcript: string } };
@@ -199,7 +200,14 @@ export function StrategyInterview({ fromPsychologist, onGenerate, autoVoice = fa
           )}
           <div className="pt-4">{conversation}</div>
           {!live && count === 0 && <PersonalPhotoField />}
-          {ready && <div className="animate-fade my-6 rounded-[22px] bg-pastel p-5"><p className="text-[16px] font-medium leading-snug">J’ai ce qu’il me faut. Je peux construire votre stratégie.</p><p className="mt-1.5 text-[12px] text-muted-foreground">{STRATEGY_COST} crédits · débités au lancement · 1 à 2 minutes.</p><button onClick={() => onGenerate(engine.context())} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground">Générer mon diagnostic stratégique<ArrowUp size={16} className="rotate-45" /></button></div>}
+          {ready && (
+            <NightCard label="Entretien terminé" className="animate-fade my-6" aside={<span className="text-right"><span className="numeral block text-[30px] leading-none">{count}<span className="text-white/45">/{total}</span></span><span className="text-[10px] text-white/55">sujets compris</span></span>}>
+              <p className="mt-3 text-[21px] font-normal leading-[1.2] tracking-[-0.02em]">J’ai de quoi bâtir votre stratégie.</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-white/65">Un plan d’action pour votre audience : la décision prioritaire, le bon prix et quoi faire cette semaine.</p>
+              <button onClick={() => onGenerate(engine.context())} className="mt-5 flex h-12 w-full items-center justify-between rounded-full bg-white pl-5 pr-1.5 text-sm font-medium text-[oklch(0.16_0.01_160)] active:scale-[0.99]">Construire ma stratégie<span className="grid h-9 w-9 place-items-center rounded-full bg-[oklch(0.16_0.01_160)] text-white"><ArrowUp size={15} className="rotate-45" /></span></button>
+              <p className="mt-3 text-center text-[11px] text-white/50">{STRATEGY_COST} crédits, débités au lancement · 1 à 2 minutes</p>
+            </NightCard>
+          )}
 
           {voiceState === "listening" && <div className="mb-4 rounded-[22px] bg-card p-5 shadow-[var(--shadow-soft)]"><div className="flex items-center justify-between"><p className="text-sm font-medium">Le Stratège · Écoute</p><span className="text-sm font-light">{formatTime(elapsed)}</span></div><div className="mt-4 flex items-center gap-3"><VoiceWave /><p className="text-sm text-muted-foreground">Micro actif…</p></div><p className="mt-4 min-h-12 text-[15px] leading-relaxed">{draft || "Parlez, je transcris au fil de l’eau…"}<span className="ml-1 inline-block h-4 w-px animate-pulse bg-leaf align-middle" /></p><div className="mt-5 flex gap-2"><button onClick={() => { recognition.current?.stop(); setVoiceState("idle"); }} className="h-11 flex-1 rounded-full bg-primary text-sm text-primary-foreground">Terminer</button><button onClick={() => { recognition.current?.abort(); setDraft(""); setVoiceState("idle"); }} className="h-11 flex-1 rounded-full bg-muted text-sm">Annuler</button></div></div>}
 

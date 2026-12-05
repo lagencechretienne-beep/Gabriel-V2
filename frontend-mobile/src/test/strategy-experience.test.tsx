@@ -65,7 +65,7 @@ describe("Parcours du Stratège", () => {
     openInterview(utils);
     for (let index = 0; index < 7; index += 1) answer(utils);
     expect(utils.getAllByText("7 / 7").length).toBeGreaterThan(0);
-    expect(utils.getByRole("button", { name: /Générer mon diagnostic stratégique/ })).toBeInTheDocument();
+    expect(utils.getByRole("button", { name: /Construire ma stratégie/ })).toBeInTheDocument();
   });
 
   it("passe par la génération puis affiche les cinq sections du résultat", () => {
@@ -73,7 +73,7 @@ describe("Parcours du Stratège", () => {
     const utils = renderStrategy();
     openInterview(utils);
     for (let index = 0; index < 7; index += 1) answer(utils);
-    fireEvent.click(utils.getByRole("button", { name: /Générer mon diagnostic stratégique/ }));
+    fireEvent.click(utils.getByRole("button", { name: /Construire ma stratégie/ }));
     expect(utils.getByText("Construction de")).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(3000); });
     expect(utils.getByRole("heading", { name: "Votre stratégie" })).toBeInTheDocument();
@@ -94,7 +94,7 @@ describe("Parcours du Stratège", () => {
     const utils = renderStrategy();
     openInterview(utils);
     for (let index = 0; index < 7; index += 1) answer(utils);
-    fireEvent.click(utils.getByRole("button", { name: /Générer mon diagnostic stratégique/ }));
+    fireEvent.click(utils.getByRole("button", { name: /Construire ma stratégie/ }));
     fireEvent.click(utils.getByRole("button", { name: "Prévisualiser l’écran d’erreur" }));
     fireEvent.click(utils.getByRole("button", { name: "Réessayer" }));
     act(() => { vi.advanceTimersByTime(3000); });

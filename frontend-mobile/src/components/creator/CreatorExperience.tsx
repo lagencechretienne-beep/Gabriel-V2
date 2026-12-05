@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { NightGlows } from "@/components/immersive/Immersive";
-import { ArrowRight, ArrowUp, Check, ChevronDown, Copy, Download, Minus, Pause, Play, Plus, ScrollText, X } from "lucide-react";
+import { ArrowRight, ArrowUp, Check, ChevronDown, Copy, Download, LayoutTemplate, Mail, Megaphone, Minus, Newspaper, Pause, PenLine, Play, Plus, Quote, ScrollText, Video, X } from "lucide-react";
 import { requestSpeech } from "@/lib/api";
 import {
   CreditsError, DEMO_STEPS, FORMATS, FORMAT_LABELS, SPOKEN_FORMATS, TONES, deliveryText, demoCreation, followCreation, guessFormat,
@@ -135,8 +135,9 @@ export function CreatorExperience({ live, suggestion = "", personas = [], faces 
   return (
     <div className="creator mx-auto max-w-[620px]">
       {stage === "start" && <StartScreen live={live} suggestion={suggestion} draft={draft} onDraft={setDraft} onWrite={(t, f) => void write(t, f)}
-        context={!live ? "Exemple : Gabriel connaît l’audience et la stratégie." : analysisId ? (strategy || suggestion ? "Je connais votre audience et votre stratégie." : "Je connais votre audience. Sans stratégie, j’écris à partir de votre demande.") : "Dites-moi ce qu’il faut écrire. Pour un texte sur mesure, commencez par analyser votre audience."}
+        context={!live ? "Exemple : j’écris pour votre audience, avec votre stratégie." : analysisId ? (strategy || suggestion ? "J’écris pour votre audience, avec votre stratégie." : "J’écris pour votre audience, à partir de votre demande.") : "Choisissez un format. Pour un texte taillé pour votre audience, analysez-la d’abord avec le Psychologue."}
         forWhom={live && analysisId ? analysisTitle : undefined}
+        faceList={Object.values(faces).slice(0, 3)}
         onReopen={live && lastJob ? () => void reopen(lastJob) : undefined} />}
       {stage === "thinking" && <Thinking steps={steps} persona={request?.persona} face={request?.persona ? faces[request.persona] : undefined} />}
       {stage === "result" && result && request && (
@@ -164,22 +165,33 @@ export function CreatorExperience({ live, suggestion = "", personas = [], faces 
 
 /* ── 1. Le départ : une question, une proposition, des mots ── */
 
-function StartScreen({ live, suggestion, draft, onDraft, onWrite, context, forWhom, onReopen }: {
+/* Ce que chaque format apporte, en quelques mots. */
+const FORMAT_META: Partial<Record<FormatKey, { icon: typeof PenLine; hint: string }>> = {
+  tiktok: { icon: Video, hint: "Face caméra, prêt à tourner" },
+  linkedin: { icon: Newspaper, hint: "Un post qui fait réagir" },
+  hooks: { icon: Quote, hint: "Les premières phrases qui arrêtent" },
+  email: { icon: Mail, hint: "Court, direct, qui se lit" },
+  ad: { icon: Megaphone, hint: "Une annonce qui convertit" },
+  sales_page: { icon: LayoutTemplate, hint: "La page complète, bloc par bloc" },
+};
+
+function StartScreen({ live, suggestion, draft, onDraft, onWrite, context, forWhom, faceList = [], onReopen }: {
   live: boolean; suggestion: string; draft: string; onDraft: (v: string) => void; onWrite: (text: string, format?: FormatKey) => void;
-  context: string; forWhom?: string | undefined; onReopen?: (() => void) | undefined;
+  context: string; forWhom?: string | undefined; faceList?: string[]; onReopen?: (() => void) | undefined;
 }) {
   const submit = (event: FormEvent) => { event.preventDefault(); if (draft.trim()) onWrite(draft.trim()); };
   return (
     <>
       <section className="flex min-h-[calc(100dvh-11rem)] flex-col justify-center gap-6 pb-24">
-        <span aria-hidden className="relative grid h-[72px] w-[72px] place-items-center">
-          <span className="mesh-orb absolute inset-1.5 rounded-full [filter:blur(2px)]" />
-          <svg viewBox="0 0 72 72" className="absolute inset-0 h-full w-full"><circle cx="36" cy="36" r="35" fill="none" stroke="currentColor" strokeOpacity="0.1" /><g className="ring-turn"><path d="M36 1 A35 35 0 0 1 69 25" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" /></g></svg>
-        </span>
         <div className="settle">
-          <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.03em]">Qu’est-ce qu’on écrit ?</h1>
-          <p className="mt-2 text-[14px] text-muted-foreground">{context}</p>
-          {forWhom && <p className="mt-1 line-clamp-1 text-[12px] text-muted-foreground/80">Pour « {forWhom} »</p>}
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Le Créateur</p>
+          <h1 className="mt-2 text-[30px] font-medium leading-[1.1] tracking-[-0.03em]">Qu’est-ce qu’on écrit ?</h1>
+          <div className="mt-4 flex items-center gap-3">
+            {faceList.length > 0
+              ? <span aria-hidden className="flex shrink-0">{faceList.map((src, i) => <img key={src} src={src} alt="" className={cn("h-8 w-8 rounded-full object-cover ring-2 ring-background", i > 0 && "-ml-2.5")} />)}</span>
+              : <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-pastel"><span className="mesh-orb h-5 w-5 rounded-full [filter:blur(1px)]" /></span>}
+            <p className="min-w-0 text-[13px] leading-snug text-muted-foreground">{context}{forWhom && <span className="mt-0.5 line-clamp-1 block text-foreground/80">« {forWhom} »</span>}</p>
+          </div>
         </div>
         {suggestion && (
           <button type="button" onClick={() => onWrite(suggestion)} className="settle night-card relative isolate flex w-full items-start gap-3 overflow-hidden rounded-[24px] p-5 text-left text-white [animation-delay:120ms] active:scale-[0.99]">
@@ -191,10 +203,20 @@ function StartScreen({ live, suggestion, draft, onDraft, onWrite, context, forWh
             <span className="relative mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[oklch(0.16_0.01_275)]"><ArrowRight size={15} /></span>
           </button>
         )}
-        <div className="settle flex flex-wrap gap-x-4 gap-y-1 [animation-delay:220ms]" role="group" aria-label="Formats">
-          {FORMATS.map((f) => <button key={f.key} type="button" onClick={() => onWrite(`${f.label}${suggestion ? ` : ${suggestion}` : ""}`, f.key)} className="min-h-9 text-[14px] text-muted-foreground transition-colors active:text-foreground">{f.label}</button>)}
+        <div className="settle grid grid-cols-2 gap-2 [animation-delay:220ms]" role="group" aria-label="Formats">
+          {FORMATS.map((f) => {
+            const meta = FORMAT_META[f.key];
+            const Icon = meta?.icon ?? PenLine;
+            return (
+              <button key={f.key} type="button" title={meta?.hint} onClick={() => onWrite(`${f.label}${suggestion ? ` : ${suggestion}` : ""}`, f.key)}
+                className="flex h-11 items-center gap-2 rounded-full border border-border bg-card pl-1.5 pr-3 text-left transition-transform active:scale-[0.98]">
+                <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-pastel text-leaf"><Icon size={14} strokeWidth={1.6} /></span>
+                <span className="truncate text-[13.5px]">{f.label}</span>
+              </button>
+            );
+          })}
         </div>
-        {live && <p className="text-[12px] text-muted-foreground">20 crédits par contenu · les retouches sont incluses</p>}
+        {live && <p className="text-center text-[12px] text-muted-foreground">20 crédits par contenu · retouches incluses</p>}
         {onReopen && <button type="button" onClick={onReopen} className="-mt-3 min-h-9 w-fit text-[13px] font-medium underline underline-offset-4">Revoir mon dernier contenu</button>}
       </section>
       <form onSubmit={submit} className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-background px-4 pb-3 pt-2">

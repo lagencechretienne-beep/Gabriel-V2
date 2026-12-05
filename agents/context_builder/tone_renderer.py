@@ -262,10 +262,35 @@ complet : le point de départ, ce qui a construit l'entreprise jusqu'ici, la
 tension actuelle, le verrou qui limite la suite, et la prochaine étape
 logique. Nomme des faits précis tirés du contexte fourni (jamais génériques,
 jamais inventés). Posture généralement "recommend" ou "challenge" — c'est le
-moment de trancher, pas de rester prudent. display_text : 4 à 7 phrases.
+moment de trancher, pas de rester prudent. display_text : 3 à 5 phrases
+courtes, lisibles sur un téléphone, sans tiret de ponctuation.
 speech_text : la même idée, en phrases courtes rythmées. next_question doit
 donner envie de voir la suite — jamais la formule mécanique "vous pouvez
 lancer la génération de la stratégie"."""
+
+
+def _short(value, limit: int = 110) -> str:
+    text = " ".join(str(value or "").split()).rstrip(" .;")
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
+
+
+def completion_fallback(known_fields: dict) -> str:
+    """Texte de secours de la synthèse, sans appel LLM : ce que Gabriel retient,
+    avec les mots du dirigeant, en lignes courtes. Le bouton de lancement est
+    affiché par l'interface : le texte n'en parle pas."""
+    f = known_fields or {}
+    pick = lambda *keys: next((f[k] for k in keys if f.get(k)), "")
+    rows = [
+        ("Ce que vous proposez", pick("offer", "offers_sold")),
+        ("Pour qui", pick("target")),
+        ("Votre cap", pick("expected_result", "long_term_goal", "destination")),
+        ("Ce qui vous freine", pick("financial", "time_constraint", "human", "operational", "technical", "failures")),
+    ]
+    lines = [f"{label} : {_short(value)}." for label, value in rows if value]
+    if not lines:
+        return ("J'ai fait le tour de votre entreprise : où vous voulez aller, et ce qui vous retient. "
+                "Je peux maintenant en faire un plan d'action.")
+    return "Voici ce que je retiens.\n\n" + "\n".join(lines) + "\n\nJe peux maintenant en faire un plan d'action."
 
 
 def render_completion(known_fields: dict, context: str = "") -> dict:
@@ -280,12 +305,7 @@ def render_completion(known_fields: dict, context: str = "") -> dict:
         f"Voici tout ce que vous savez de cette entreprise, recueilli pendant l'entretien :\n{lines}\n\n"
         "Livre ta première lecture — storytelling stratégique complet, pas un inventaire."
     ) + context
-    fallback_text = (
-        "Je comprends maintenant l'essentiel de votre entreprise — sa vision, "
-        "son modèle économique, ses ressources, ses contraintes, son historique "
-        "et son objectif actuel. Vous pouvez lancer la génération de la "
-        "stratégie, ou préciser encore certains points si vous le souhaitez."
-    )
+    fallback_text = completion_fallback(known_fields)
     # 260 tokens s'est révélé trop court en conditions réelles : une synthèse
     # dense en français dépasse facilement cette limite et se coupait au
     # milieu d'une phrase, visible par l'utilisateur.

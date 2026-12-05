@@ -146,7 +146,7 @@ describe("Stratège connecté", () => {
     });
     fireEvent.change(screen.getByLabelText("Votre réponse au Stratège"), { target: { value: "Je veux rendre les citoyens autonomes face aux promesses." } });
     fireEvent.click(screen.getByRole("button", { name: "Envoyer la réponse" }));
-    fireEvent.click(await screen.findByRole("button", { name: /Générer mon diagnostic stratégique/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Construire ma stratégie/ }));
     expect(await screen.findByRole("heading", { name: "Votre stratégie" }, { timeout: 4000 })).toBeInTheDocument();
     expect(calls.find((c) => c.url === "/strategize")?.body).toEqual({ analysis_id: "cd4d1b59-4d1", brain_profile: { offer: "ateliers", vision: "autonomie" } });
   });

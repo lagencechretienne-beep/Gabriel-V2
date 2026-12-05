@@ -50,7 +50,7 @@ describe("Le Créateur dans l’application mobile", () => {
     expect(await screen.findByRole("heading", { name: "Qu’est-ce qu’on écrit ?" })).toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Accroches" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Accroches/ }));
     expect(await screen.findByText("Je relis votre audience et votre stratégie", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(await screen.findByText("Premier jet de l’accroche", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(await screen.findByText("L’accroche finale", {}, { timeout: 6000 })).toBeInTheDocument();

@@ -72,7 +72,7 @@ describe("Le Créateur branché au serveur", () => {
     }));
     const onJob = vi.fn();
     render(<CreatorExperience live analysisId="a1" suggestion="Créer une vidéo LinkedIn/YouTube de 60 secondes" strategy={{ x: 1 }} onJob={onJob} />);
-    expect(screen.getByText("Je connais votre audience et votre stratégie.")).toBeInTheDocument();
+    expect(screen.getByText(/J’écris pour votre audience, avec votre stratégie\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Recommandé par votre stratégie/ }));
     await screen.findByText("H");
     expect(bodies[0]).toMatchObject({ content_type: "tiktok", channel: "linkedin", analysis_id: "a1", strategy: { x: 1 } });
@@ -98,7 +98,7 @@ describe("Le Créateur branché au serveur", () => {
     await waitFor(() => expect(screen.getByText("Déjà écrit")).toBeInTheDocument());
     unmount();
     render(<CreatorExperience live />);
-    expect(screen.getByText(/Dites-moi ce qu’il faut écrire/)).toBeInTheDocument();
+    expect(screen.getByText(/Choisissez un format/)).toBeInTheDocument();
     expect(screen.queryByText(/Je connais/)).not.toBeInTheDocument();
   });
 });
