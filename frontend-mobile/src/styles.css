@@ -133,6 +133,17 @@
 @keyframes drift { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-14%,10%) scale(1.15); } }
 
 @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes voice-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { [class*="animate-[voice-breathe"] { animation: none !important; } }
+
+/* Le Créateur : une pensée qui scintille, des phrases qui se posent, une sphère qui respire. */
+@keyframes think-shimmer { 0% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
+@keyframes settle { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes orb-breathe { 0%, 100% { transform: scale(0.82); opacity: 0.55; } 50% { transform: scale(1); opacity: 1; } }
+.think-shimmer { background: linear-gradient(90deg, var(--muted-foreground) 20%, var(--foreground) 50%, var(--muted-foreground) 80%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: think-shimmer 2s linear infinite; }
+.settle { animation: settle 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.orb-breathe { animation: orb-breathe 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .think-shimmer { background: none; color: var(--foreground); } }
 
 @utility animate-rise { animation: rise 0.6s cubic-bezier(0.2,0.8,0.2,1) both; }
 /* Transition courte entre deux onglets ou deux chapitres : un fondu, presque rien. */
@@ -231,6 +242,60 @@
     justify-content: center;
   }
 }
+
+/* ── Direction immersive (validée le 2026-12-05) ──
+ * Le blanc, le noir et la menthe restent la base. Les dégradés doux n'habillent que les moments forts
+ * (une ou deux cartes par écran), les chiffres clés deviennent grands et fins, les données se dessinent en traits fins. */
+.gabriel-app {
+  --ink-leaf: oklch(0.6 0.14 152);
+  --ink-teal: oklch(0.58 0.09 200);
+  --ink-rose: oklch(0.6 0.13 355);
+  --ink-sky: oklch(0.56 0.11 250);
+}
+.mesh-mint {
+  background:
+    radial-gradient(120% 90% at 8% 0%, oklch(0.92 0.07 158) 0%, transparent 60%),
+    radial-gradient(90% 80% at 100% 100%, oklch(0.94 0.04 195) 0%, transparent 65%),
+    radial-gradient(70% 60% at 88% 8%, oklch(0.94 0.035 235) 0%, transparent 70%),
+    oklch(0.978 0.012 175);
+}
+.mesh-dusk {
+  background:
+    radial-gradient(110% 90% at 0% 100%, oklch(0.9 0.05 355) 0%, transparent 60%),
+    radial-gradient(100% 90% at 100% 0%, oklch(0.9 0.05 245) 0%, transparent 65%),
+    radial-gradient(60% 50% at 60% 60%, oklch(0.93 0.03 300) 0%, transparent 70%),
+    oklch(0.97 0.008 300);
+}
+/* Les décisions importantes : fond noir, lueurs de couleur discrètes à l'intérieur. */
+/* Le noir ne s'associe pas au vert (ça assombrit) : des spots lumineux bleu, violet et corail l'éclairent. */
+.mesh-night {
+  background:
+    radial-gradient(80% 65% at 100% 0%, oklch(0.64 0.19 265 / 78%) 0%, transparent 62%),
+    radial-gradient(60% 55% at 70% 18%, oklch(0.66 0.2 305 / 52%) 0%, transparent 65%),
+    radial-gradient(65% 55% at 0% 100%, oklch(0.76 0.14 30 / 52%) 0%, transparent 66%),
+    radial-gradient(40% 35% at 95% 95%, oklch(0.76 0.13 350 / 36%) 0%, transparent 70%),
+    oklch(0.16 0.008 270);
+  color: oklch(0.98 0.004 270);
+}
+.night-card {
+  background: linear-gradient(160deg, oklch(0.2 0.012 275) 0%, oklch(0.13 0.008 275) 100%);
+  box-shadow: inset 0 0 0 1px oklch(1 0 0 / 9%), 0 24px 48px -28px oklch(0.45 0.18 275 / 55%);
+}
+.night-glow { filter: blur(48px); opacity: 0.85; z-index: -1; }
+.mesh-orb {
+  background:
+    radial-gradient(50% 50% at 35% 35%, oklch(0.9 0.09 155) 0%, transparent 70%),
+    radial-gradient(50% 50% at 70% 40%, oklch(0.93 0.05 195) 0%, transparent 70%),
+    radial-gradient(50% 50% at 45% 75%, oklch(0.9 0.05 355) 0%, transparent 70%),
+    radial-gradient(50% 50% at 75% 72%, oklch(0.9 0.05 245) 0%, transparent 70%);
+  filter: blur(6px);
+  animation: orb-float 6s ease-in-out infinite;
+}
+@keyframes orb-float { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.06) rotate(14deg); } }
+@keyframes ring-turn { to { transform: rotate(360deg); } }
+.ring-turn { transform-origin: 50% 50%; animation: ring-turn 9s linear infinite; }
+.glass-chip { background: oklch(1 0 0 / 72%); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.numeral { font-family: "Inter Tight", ui-sans-serif, system-ui, sans-serif; font-weight: 200; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; line-height: 0.95; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

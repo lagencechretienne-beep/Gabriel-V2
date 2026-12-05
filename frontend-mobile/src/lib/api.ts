@@ -132,17 +132,30 @@ export type InterviewPayload = {
 };
 
 /** Reprend (ou démarre) l'entretien stratégique de l'utilisateur. */
-export function fetchBusinessContext(): Promise<InterviewPayload> {
-  return requestJson<InterviewPayload>("/business-context", "L’entretien stratégique");
+export function fetchBusinessContext(analysisId?: string): Promise<InterviewPayload> {
+  const query = analysisId ? `?analysis_id=${encodeURIComponent(analysisId)}` : "";
+  return requestJson<InterviewPayload>(`/business-context${query}`, "L’entretien stratégique");
 }
 
 /** Envoie une réponse au Stratège. Le serveur extrait les faits ; l'interface n'en déduit aucun. */
-export function sendContextMessage(message: string): Promise<InterviewPayload> {
+export function sendContextMessage(message: string, analysisId?: string): Promise<InterviewPayload> {
   return requestJson<InterviewPayload>("/context-chat", "L’entretien stratégique", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message }),
+    // L'analyse liée est relue par le serveur (avec contrôle de propriété) : le Stratège confronte vos réponses à votre audience.
+    body: JSON.stringify({ message, ...(analysisId ? { analysis_id: analysisId } : {}) }),
   });
+}
+
+/** Transcrit un enregistrement vocal (ElevenLabs, côté serveur). Lève une erreur lisible en cas d'échec. */
+export async function transcribeAudio(audio: Blob): Promise<string> {
+  const form = new FormData();
+  const ext = audio.type.includes("mp4") ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm";
+  form.append("audio", audio, `reponse.${ext}`);
+  const response = await fetch("/voice/transcribe", { method: "POST", credentials: "same-origin", body: form });
+  const payload = (await response.json().catch(() => ({}))) as { text?: string; error?: string };
+  if (!response.ok) throw new ApiError(payload.error || "La transcription a échoué.", response.status);
+  return String(payload.text ?? "").trim();
 }
 
 export type StrategizeBody = { folder_id?: string; analysis_id?: string; brain_profile?: Record<string, unknown>; context?: Record<string, unknown>; psycho_summary?: string };
@@ -197,7 +210,10 @@ export async function requestSpeech(text: string, voiceId?: string, pace?: strin
 
 /* ── Espaces de travail : le Créateur lit le contexte (analyse, stratégie) à travers eux ── */
 
-export type Workspace = { folder_id: string; title?: string; analysis_id?: string; strategy_id?: string };
+export type Workspace = {
+  folder_id: string; title?: string; analysis_id?: string; strategy_id?: string;
+  creator_output_id?: string; objective?: string; status?: string; source_summary?: string; created_at?: string; updated_at?: string;
+};
 
 export async function createWorkspace(title: string): Promise<string> {
   const p = await requestJson<{ workspace?: Workspace }>("/api/v2/workspaces", "L’espace de travail", {

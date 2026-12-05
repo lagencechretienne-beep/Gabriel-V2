@@ -234,6 +234,27 @@ def _build_psycho_context(psycho_data: dict) -> dict:
             "negatif_pct": negative_pct,
         },
     }
+    # Courants de pensée : % mesurés par comptage des commentaires (core/thought_currents.py).
+    courants = psycho_data.get('courants_de_pensee') or {}
+    tops = [c for c in courants.get('courants') or [] if isinstance(c, dict) and c.get('nom')][:4]
+    if tops:
+        context["courants_de_pensee"] = {
+            "dominant": courants.get('dominant', ''),
+            "courants": [{k: c.get(k) for k in ('nom', 'these', 'philosophie', 'orientation', 'pct') if c.get(k)} for c in tops],
+            "pct_sans_opinion": courants.get('pct_sans_opinion'),
+        }
+    # Profil démographique : estimation de l'IA à partir des indices des commentaires, jamais une mesure.
+    demo = psycho_data.get('demographique') or {}
+    if isinstance(demo, dict) and demo:
+        loc = demo.get('localisation') or {}
+        context["profil_audience_estime"] = {
+            "nature": "estimation à partir des commentaires, pas une mesure",
+            "genre": demo.get('genre') or {},
+            "pays": (loc.get('pays') or [])[:3],
+            "regions": (loc.get('villes_regions') or [])[:3],
+            "metiers_probables": (demo.get('metiers_probables') or [])[:4],
+            "niveau_social_probable": demo.get('niveau_social_probable', ''),
+        }
     if dashboard:
         if dashboard.get('dominant_emotion'):
             context["emotions_audience"]["dominante_dashboard"] = dashboard['dominant_emotion']

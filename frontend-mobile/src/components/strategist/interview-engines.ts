@@ -18,7 +18,8 @@ export type InterviewEngine = {
   context: () => Record<string, unknown> | null;
 };
 
-type OnAssistant = (text: string, pace?: string) => void;
+/** Réponse du Stratège : texte à dire (court, rythmé), débit, et texte affiché. */
+type OnAssistant = (speech: string, pace?: string, display?: string) => void;
 
 const initialMessage: ChatMessage = {
   id: 0,
@@ -64,7 +65,7 @@ export function useDemoInterview(enabled: boolean, onAssistant: OnAssistant): In
 const replyText = (reply: InterviewPayload["reply"]) => (typeof reply === "string" ? reply : reply?.display_text ?? "");
 
 /** Produit connecté : l'entretien vit sur le serveur (/business-context, /context-chat). */
-export function useLiveInterview(enabled: boolean, onAssistant: OnAssistant): InterviewEngine {
+export function useLiveInterview(enabled: boolean, onAssistant: OnAssistant, analysisId = ""): InterviewEngine {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [understood, setUnderstood] = useState<string[]>([]);
   const [remaining, setRemaining] = useState<string[]>([]);
@@ -85,7 +86,7 @@ export function useLiveInterview(enabled: boolean, onAssistant: OnAssistant): In
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    fetchBusinessContext()
+    fetchBusinessContext(analysisId || undefined)
       .then((payload) => {
         if (!live || !alive.current) return;
         const opening = Array.isArray(payload.messages) ? payload.messages : [];
@@ -100,20 +101,20 @@ export function useLiveInterview(enabled: boolean, onAssistant: OnAssistant): In
       })
       .catch(() => { if (live && alive.current) setMessages([{ ...initialMessage, text: "Parlez-moi de votre entreprise — je pose une question à la fois." }]); });
     return () => { live = false; };
-  }, [enabled, apply]);
+  }, [enabled, apply, analysisId]);
 
   const send = (text: string) => {
     if (!enabled || !text || thinking || ready) return;
     setMessages((current) => [...current, { id: messageId.current++, role: "user", text }]);
     setThinking(true);
-    sendContextMessage(text)
+    sendContextMessage(text, analysisId || undefined)
       .then((payload) => {
         if (!alive.current) return;
         const answer = replyText(payload.reply);
         const reply = typeof payload.reply === "object" ? payload.reply : undefined;
         if (answer) {
           setMessages((current) => [...current, { id: messageId.current++, role: "assistant", text: answer, ...(reply?.strategic_observation ? { observation: reply.strategic_observation } : {}) }]);
-          onAssistant(reply?.speech_text || answer, reply?.speech_profile?.pace);
+          onAssistant(reply?.speech_text || answer, reply?.speech_profile?.pace, answer);
         }
         apply(payload);
       })

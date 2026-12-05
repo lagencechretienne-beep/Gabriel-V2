@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, AudioLines, Check, ChevronDown, CircleAlert, Lightbulb, Mic, Pause, Play, RotateCcw, Square, Volume2 } from "lucide-react";
+import { ArrowUp, AudioLines, Check, ChevronDown, CircleAlert, Lightbulb, Mic, Square } from "lucide-react";
 import { agents } from "@/data/demo";
 import { STRATEGY_COST } from "@/data/strategy";
 import { useAnalysisStore } from "@/data/analysis-context";
-import { fetchVoices, requestSpeech, type Voice } from "@/lib/api";
+import { fetchVoices, requestSpeech, transcribeAudio, type Voice } from "@/lib/api";
 import { useDemoInterview, useLiveInterview, type ChatMessage } from "./interview-engines";
-import { BenefitNote, ExampleBadge, UnderstandingLists, VoiceWave } from "./StrategyPrimitives";
+import { ExampleBadge, UnderstandingLists, VoiceWave } from "./StrategyPrimitives";
+import { VoiceMode, type IncomingSpeech } from "./VoiceMode";
 import { PersonalPhotoField } from "./PersonalPhotoField";
 import { cn } from "@/lib/utils";
 
 type VoiceState = "idle" | "listening" | "unavailable";
-type AudioState = "idle" | "playing" | "paused";
 type RecognitionResult = { readonly 0: { transcript: string } };
 type RecognitionEvent = { results: ArrayLike<RecognitionResult> };
 type RecognitionError = { error: string };
@@ -38,7 +38,36 @@ function formatTime(seconds: number) {
 }
 
 
-export function StrategyInterview({ fromPsychologist, onGenerate }: { fromPsychologist: boolean; onGenerate: (context: Record<string, unknown> | null) => void }) {
+/** Lit un texte dans l'élément audio donné et se résout à la fin (voix ElevenLabs du serveur). */
+async function playServerSpeech(text: string, audio: HTMLAudioElement, pace: string | undefined, isCancelled: () => boolean, voiceId?: string) {
+  const blob = await requestSpeech(text, voiceId || undefined, pace);
+  if (!blob) throw new Error("voix indisponible");
+  if (isCancelled()) return; // interrompu pendant le chargement : on ne joue rien
+  const url = URL.createObjectURL(blob);
+  await new Promise<void>((resolve) => {
+    const done = () => { audio.onended = null; audio.onerror = null; audio.onpause = null; URL.revokeObjectURL(url); resolve(); };
+    audio.onended = done;
+    audio.onerror = done;
+    audio.onpause = done; // interruption par l'utilisateur
+    audio.src = url;
+    audio.play().catch(done);
+  });
+}
+
+/** Démonstration : voix du navigateur. */
+function playBrowserSpeech(text: string, isCancelled: () => boolean) {
+  return new Promise<void>((resolve) => {
+    if (!("speechSynthesis" in window) || isCancelled()) { resolve(); return; }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "fr-FR";
+    utterance.onend = () => resolve();
+    utterance.onerror = () => resolve();
+    window.speechSynthesis.speak(utterance);
+  });
+}
+
+export function StrategyInterview({ fromPsychologist, onGenerate, autoVoice = false }: { fromPsychologist: boolean; onGenerate: (context: Record<string, unknown> | null) => void; autoVoice?: boolean }) {
   const store = useAnalysisStore();
   const live = store.mode === "live";
   const [draft, setDraft] = useState("");
@@ -46,35 +75,25 @@ export function StrategyInterview({ fromPsychologist, onGenerate }: { fromPsycho
   const [voiceError, setVoiceError] = useState("La dictée n’est pas prise en charge par ce navigateur.");
   const [supportsRecognition, setSupportsRecognition] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [voiceMode, setVoiceMode] = useState(false);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [voiceURI, setVoiceURI] = useState("");
-  const [audioState, setAudioState] = useState<AudioState>("idle");
-  const [lastSpoken, setLastSpoken] = useState("");
+  const [voiceOpen, setVoiceOpen] = useState(autoVoice);
+  const [incoming, setIncoming] = useState<IncomingSpeech | null>(null);
+  const [voiceList, setVoiceList] = useState<Voice[]>([]);
+  const [voiceId, setVoiceId] = useState("");
   const recognition = useRef<RecognitionLike | null>(null);
   const timer = useRef<number | null>(null);
   const strategist = agents.find((agent) => agent.id === "stratege")!;
-  const [serverVoices, setServerVoices] = useState<Voice[]>([]);
-  const [voiceId, setVoiceId] = useState("");
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const voiceModeRef = useRef(false);
-  voiceModeRef.current = voiceMode;
-  const speakRef = useRef<(text: string, pace?: string) => void>(() => {});
-  const onAssistant = (text: string, pace?: string) => { if (voiceModeRef.current) window.setTimeout(() => speakRef.current(text, pace), 0); };
+  const voiceOpenRef = useRef(voiceOpen);
+  voiceOpenRef.current = voiceOpen;
+  const speechId = useRef(0);
+  const onAssistant = (speech: string, pace?: string, display?: string) => {
+    if (voiceOpenRef.current) setIncoming({ id: ++speechId.current, text: speech, display: display || speech, pace });
+  };
   const demoEngine = useDemoInterview(!live, onAssistant);
-  const liveEngine = useLiveInterview(live, onAssistant);
+  const liveEngine = useLiveInterview(live, onAssistant, live ? store.data.id : "");
   const engine = live ? liveEngine : demoEngine;
   const { messages, understood, remaining, count, total, ready, thinking } = engine;
 
-  useEffect(() => {
-    setSupportsRecognition(Boolean(recognitionConstructor()));
-    if (!("speechSynthesis" in window)) return;
-    const synthesis = window.speechSynthesis;
-    const loadVoices = () => setVoices(synthesis.getVoices());
-    loadVoices();
-    synthesis.addEventListener("voiceschanged", loadVoices);
-    return () => synthesis.removeEventListener("voiceschanged", loadVoices);
-  }, []);
+  useEffect(() => { setSupportsRecognition(Boolean(recognitionConstructor())); }, []);
 
   useEffect(() => {
     if (voiceState !== "listening") return;
@@ -82,46 +101,8 @@ export function StrategyInterview({ fromPsychologist, onGenerate }: { fromPsycho
     return () => { if (timer.current) window.clearInterval(timer.current); };
   }, [voiceState]);
 
-  useEffect(() => {
-    if (live && voiceMode && serverVoices.length === 0) void fetchVoices().then(setServerVoices);
-  }, [live, voiceMode, serverVoices.length]);
-
-  useEffect(() => () => {
-    audioRef.current?.pause();
-    recognition.current?.abort();
-    if ("speechSynthesis" in window) window.speechSynthesis?.cancel();
-  }, []);
-
-  const speakServer = async (text: string, pace?: string) => {
-    audioRef.current?.pause();
-    setLastSpoken(text);
-    setAudioState("playing");
-    const blob = await requestSpeech(text, voiceId || undefined, pace);
-    if (!blob) { setAudioState("idle"); return; } // voix indisponible : le mode vocal reste silencieux
-    const audio = new Audio(URL.createObjectURL(blob));
-    audioRef.current = audio;
-    audio.onended = () => setAudioState("idle");
-    audio.onerror = () => setAudioState("idle");
-    try { await audio.play(); } catch { setAudioState("idle"); }
-  };
-
-  const speak = (text: string, pace?: string) => {
-    if (live) { void speakServer(text, pace); return; }
-    if (!("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "fr-FR";
-    utterance.rate = /risque|attention|mais|contraint|fragile/i.test(text) ? 0.88 : 0.98;
-    const selected = voices.find((voice) => voice.voiceURI === voiceURI);
-    if (selected) utterance.voice = selected;
-    utterance.onend = () => setAudioState("idle");
-    utterance.onerror = () => setAudioState("idle");
-    setLastSpoken(text);
-    setAudioState("playing");
-    window.speechSynthesis.speak(utterance);
-  };
-
-  speakRef.current = speak;
+  useEffect(() => () => { recognition.current?.abort(); }, []);
+  useEffect(() => { if (live && voiceOpen && voiceList.length === 0) void fetchVoices().then(setVoiceList); }, [live, voiceOpen, voiceList.length]);
 
   const sendMessage = () => {
     const text = draft.trim();
@@ -162,38 +143,30 @@ export function StrategyInterview({ fromPsychologist, onGenerate }: { fromPsycho
     }
   };
 
-  const toggleAudio = () => {
-    const audio = audioRef.current;
-    if (live && audio) {
-      if (audioState === "playing") { audio.pause(); setAudioState("paused"); }
-      else if (audioState === "paused") { void audio.play(); setAudioState("playing"); }
-      return;
-    }
-    if (!("speechSynthesis" in window)) return;
-    if (audioState === "playing") {
-      window.speechSynthesis.pause();
-      setAudioState("paused");
-    } else if (audioState === "paused") {
-      window.speechSynthesis.resume();
-      setAudioState("playing");
-    }
-  };
+  // Une vraie conversation : le dernier message reste en vue, sans à-coup.
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const shownCount = useRef(messages.length);
+  useEffect(() => {
+    if (messages.length === shownCount.current && !thinking) return;
+    shownCount.current = messages.length;
+    endRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
+  }, [messages.length, thinking]);
 
   const conversation = (
-    <div className="space-y-4" aria-live="polite">
-      {messages.map((message) => (
-        <article key={message.id} className={cn("flex items-start gap-2.5", message.role === "user" && "justify-end")}>
-          {message.role === "assistant" && <img src={strategist.image} alt="" className="mt-1 h-8 w-8 shrink-0 rounded-full object-cover" />}
-          <div className={cn("max-w-[88%]", message.role === "user" && "text-right")}>
-            <div className={cn(
-              "rounded-[20px] px-4 py-3 text-left text-[15px] leading-relaxed",
-              message.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-tl-md bg-card shadow-[var(--shadow-soft)]",
-            )}>{message.text}</div>
-            {message.observation && <p className="mt-2 flex items-start gap-2 px-1 text-left text-xs leading-relaxed text-muted-foreground"><Lightbulb size={14} className="mt-0.5 shrink-0 text-leaf" /><span><strong className="font-medium text-foreground">Observation · </strong>{message.observation}</span></p>}
-          </div>
+    <div className="space-y-5" aria-live="polite">
+      {messages.map((message) => message.role === "user" ? (
+        <article key={message.id} className="animate-fade flex justify-end">
+          <p className="max-w-[85%] whitespace-pre-line rounded-[20px] bg-muted px-4 py-2.5 text-[15px] leading-relaxed">{message.text}</p>
+        </article>
+      ) : (
+        <article key={message.id} className="animate-fade">
+          <p className="mb-1.5 flex items-center gap-2 text-[12px] text-muted-foreground"><img src={strategist.image} alt="" className="h-5 w-5 rounded-full object-cover" />Le Stratège</p>
+          <p className="whitespace-pre-line text-[15px] leading-relaxed">{message.text}</p>
+          {message.observation && <p className="mt-2 flex items-start gap-2 text-[13px] leading-relaxed text-muted-foreground"><Lightbulb size={14} className="mt-0.5 shrink-0 text-leaf" /><span>{message.observation}</span></p>}
         </article>
       ))}
-      {thinking && <div className="flex items-center gap-2.5"><img src={strategist.image} alt="" className="h-8 w-8 rounded-full object-cover" /><div className="flex items-center gap-2 rounded-[20px] rounded-tl-md bg-card px-4 py-3 text-sm text-muted-foreground shadow-[var(--shadow-soft)]">Le Stratège structure votre réponse<span className="flex gap-1">{[0, 1, 2].map((dot) => <span key={dot} className="h-1.5 w-1.5 animate-pulse rounded-full bg-leaf" style={{ animationDelay: `${dot * 130}ms` }} />)}</span></div></div>}
+      {thinking && <p className="flex items-center gap-2 text-[13px] text-muted-foreground"><img src={strategist.image} alt="" className="h-5 w-5 rounded-full object-cover" />Le Stratège réfléchit<span className="flex gap-1">{[0, 1, 2].map((dot) => <span key={dot} className="h-1 w-1 animate-pulse rounded-full bg-leaf" style={{ animationDelay: `${dot * 130}ms` }} />)}</span></p>}
+      <div ref={endRef} />
     </div>
   );
 
@@ -208,45 +181,68 @@ export function StrategyInterview({ fromPsychologist, onGenerate }: { fromPsycho
 
   return (
     <div>
-      {!live && <div className="flex items-center justify-between gap-3 pt-5"><ExampleBadge /><span className="text-xs text-muted-foreground">Parcours de démonstration</span></div>}
-      {fromPsychologist && <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><Check size={14} className="shrink-0 text-leaf" />Analyse du Psychologue liée à cet entretien.</p>}
-      {!live && <PersonalPhotoField />}
       <div className="min-[641px]:grid min-[641px]:grid-cols-[minmax(0,1fr)_330px] min-[641px]:items-start min-[641px]:gap-7">
-        <div className="pb-56 min-[641px]:pb-0">
-          <details className="group mt-5 rounded-[20px] bg-card p-4 shadow-[var(--shadow-soft)] min-[641px]:hidden">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3"><span className="font-medium">Ce que j’ai compris</span><span className="flex items-center gap-2 text-xs text-muted-foreground">{count} / {total}<ChevronDown size={15} className="transition-transform group-open:rotate-180" /></span></summary>
-            <div className="pt-4"><UnderstandingLists understood={understood} remaining={remaining} compact /></div>
+        <div className="pb-28 min-[641px]:pb-0">
+          {/* Où en est l'entretien : une ligne fine, le détail à la demande. */}
+          <details className="group sticky top-[calc(max(env(safe-area-inset-top),0.5rem)+3.25rem)] z-20 -mx-4 bg-background px-4 pb-2 pt-1 min-[641px]:hidden">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-3">
+              <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-leaf transition-[width] duration-500" style={{ width: `${(count / Math.max(total, 1)) * 100}%` }} /></span>
+              <span className="flex items-center gap-1 text-[12px] tabular-nums text-muted-foreground"><span className="sr-only">Ce que j’ai compris : </span>{count} / {total}<ChevronDown size={13} className="transition-transform group-open:rotate-180" /></span>
+            </summary>
+            <div className="animate-fade rounded-[18px] bg-muted/60 p-4"><UnderstandingLists understood={understood} remaining={remaining} compact /></div>
           </details>
-          <div className="py-6">{conversation}</div>
-          {ready && <div className="mb-6 rounded-[22px] bg-pastel p-5"><p className="text-lg font-medium leading-snug">Votre situation est suffisamment claire. Le Stratège peut maintenant produire votre diagnostic.</p><p className="mt-2 text-xs text-muted-foreground">{STRATEGY_COST} crédits · débités au lancement · environ 1 à 2 minutes.</p><button onClick={() => onGenerate(engine.context())} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground">Générer mon diagnostic stratégique<ArrowUp size={16} className="rotate-45" /></button></div>}
+          {(!live || fromPsychologist) && (
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+              {!live && <ExampleBadge />}
+              {fromPsychologist && <span className="flex items-center gap-1.5"><Check size={13} className="text-leaf" />Analyse du Psychologue liée</span>}
+            </div>
+          )}
+          <div className="pt-4">{conversation}</div>
+          {!live && count === 0 && <PersonalPhotoField />}
+          {ready && <div className="animate-fade my-6 rounded-[22px] bg-pastel p-5"><p className="text-[16px] font-medium leading-snug">J’ai ce qu’il me faut. Je peux construire votre stratégie.</p><p className="mt-1.5 text-[12px] text-muted-foreground">{STRATEGY_COST} crédits · débités au lancement · 1 à 2 minutes.</p><button onClick={() => onGenerate(engine.context())} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground">Générer mon diagnostic stratégique<ArrowUp size={16} className="rotate-45" /></button></div>}
 
           {voiceState === "listening" && <div className="mb-4 rounded-[22px] bg-card p-5 shadow-[var(--shadow-soft)]"><div className="flex items-center justify-between"><p className="text-sm font-medium">Le Stratège · Écoute</p><span className="text-sm font-light">{formatTime(elapsed)}</span></div><div className="mt-4 flex items-center gap-3"><VoiceWave /><p className="text-sm text-muted-foreground">Micro actif…</p></div><p className="mt-4 min-h-12 text-[15px] leading-relaxed">{draft || "Parlez, je transcris au fil de l’eau…"}<span className="ml-1 inline-block h-4 w-px animate-pulse bg-leaf align-middle" /></p><div className="mt-5 flex gap-2"><button onClick={() => { recognition.current?.stop(); setVoiceState("idle"); }} className="h-11 flex-1 rounded-full bg-primary text-sm text-primary-foreground">Terminer</button><button onClick={() => { recognition.current?.abort(); setDraft(""); setVoiceState("idle"); }} className="h-11 flex-1 rounded-full bg-muted text-sm">Annuler</button></div></div>}
 
           {voiceState === "unavailable" && <div className="mb-4 rounded-[22px] bg-card p-5 shadow-[var(--shadow-soft)]"><p className="flex items-center gap-2 text-sm font-medium"><CircleAlert size={16} />Le Stratège · Micro indisponible</p><p className="mt-3 text-sm leading-relaxed text-muted-foreground">{voiceError}</p><div className="mt-5 flex flex-col gap-2"><button onClick={startListening} className="h-11 rounded-full bg-muted text-sm">Réessayer le micro</button><button onClick={() => setVoiceState("idle")} className="h-11 rounded-full bg-primary text-sm text-primary-foreground">Continuer par écrit</button></div></div>}
 
-          {audioState !== "idle" && <div className="mb-4 flex items-center gap-3 rounded-[20px] bg-card/80 p-3 shadow-[var(--shadow-soft)] backdrop-blur-xl"><button onClick={toggleAudio} aria-label={audioState === "playing" ? "Mettre la voix en pause" : "Reprendre la voix"} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">{audioState === "playing" ? <Pause size={17} /> : <Play size={17} />}</button><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">Le Stratège vous répond</p><VoiceWave active={audioState === "playing"} /></div><button onClick={() => speak(lastSpoken)} className="inline-flex h-11 items-center gap-2 rounded-full bg-muted px-3 text-xs"><RotateCcw size={14} />Réécouter</button></div>}
-
           <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[430px] bg-background px-4 py-3 min-[641px]:static min-[641px]:max-w-none min-[641px]:bg-transparent min-[641px]:px-0">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <button onClick={() => { setVoiceMode((current) => !current); if (voiceMode && "speechSynthesis" in window) { window.speechSynthesis.cancel(); } audioRef.current?.pause(); setAudioState("idle"); }} aria-pressed={voiceMode} className="flex min-h-11 items-center gap-2 rounded-full bg-muted px-3 text-xs"><span className={cn("h-2 w-2 rounded-full", voiceMode ? "bg-leaf" : "bg-muted-foreground/40")} /><Volume2 size={14} />Mode vocal</button>
-              {voiceMode && live && serverVoices.length > 0 && <select aria-label="Voix de Gabriel" value={voiceId} onChange={(event) => setVoiceId(event.target.value)} className="min-h-11 max-w-[190px] rounded-full bg-muted px-3 text-xs"><option value="">Voix par défaut</option>{serverVoices.map((voice) => <option key={voice.id} value={voice.id}>{voice.label}</option>)}</select>}
-              {voiceMode && !live && <select aria-label="Voix de Gabriel" value={voiceURI} onChange={(event) => setVoiceURI(event.target.value)} className="min-h-11 max-w-[190px] rounded-full bg-muted px-3 text-xs"><option value="">Voix par défaut</option>{voices.map((voice) => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang}</option>)}</select>}
-            </div>
-            {supportsRecognition && messages.length === 1 && voiceState === "idle" && <button onClick={startListening} className="mb-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-pastel px-4 text-sm font-medium"><AudioLines size={16} />Commencer l’entretien à la voix</button>}
             <form onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
-              <label htmlFor="strategy-project-answer" className="mb-2 block px-1 text-xs font-medium">{count === 0 ? "Décrivez votre projet" : "Votre réponse au Stratège"}</label>
-              <div className="flex items-end gap-2 rounded-[24px] bg-card p-2 shadow-[var(--shadow-soft)]">
-              <button type="button" onClick={voiceState === "listening" ? () => { recognition.current?.stop(); setVoiceState("idle"); } : startListening} aria-label={voiceState === "listening" ? "Arrêter la dictée" : "Démarrer la dictée"} className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full", voiceState === "listening" ? "bg-primary text-primary-foreground ring-4 ring-pastel" : "bg-muted")}>{voiceState === "listening" ? <Square size={15} fill="currentColor" /> : <Mic size={18} />}</button>
-              <textarea id="strategy-project-answer" aria-label="Votre réponse au Stratège" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} rows={1} disabled={ready} placeholder={voiceState === "listening" ? "Micro actif…" : ready ? "Entretien terminé" : count === 0 ? "Décrivez votre projet en quelques mots…" : "Écrivez votre réponse…"} className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-1 py-3 text-[15px] outline-none placeholder:text-muted-foreground disabled:opacity-60" />
-              <button type="submit" disabled={!draft.trim() || thinking || ready} aria-label="Envoyer la réponse" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-30"><ArrowUp size={18} /></button>
+              <label htmlFor="strategy-project-answer" className="sr-only">{count === 0 ? "Décrivez votre projet" : "Votre réponse au Stratège"}</label>
+              <div className="flex items-end gap-1 rounded-[22px] bg-muted p-[3px]">
+                <button type="button" onClick={voiceState === "listening" ? () => { recognition.current?.stop(); setVoiceState("idle"); } : startListening} aria-label={voiceState === "listening" ? "Arrêter la dictée" : "Démarrer la dictée"} className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full", voiceState === "listening" ? "bg-primary text-primary-foreground" : "text-foreground")}>{voiceState === "listening" ? <Square size={13} fill="currentColor" /> : <Mic size={17} strokeWidth={1.6} />}</button>
+                <textarea id="strategy-project-answer" aria-label="Votre réponse au Stratège" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} rows={1} disabled={ready} placeholder={voiceState === "listening" ? "Micro actif…" : ready ? "Entretien terminé" : count === 0 ? "Décrivez votre projet…" : "Votre réponse…"} className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-1 py-2 text-[14px] outline-none placeholder:text-muted-foreground disabled:opacity-60" />
+                {draft.trim() ? (
+                  <button type="submit" disabled={thinking || ready} aria-label="Envoyer la réponse" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-30"><ArrowUp size={16} strokeWidth={2} /></button>
+                ) : (
+                  <button type="button" onClick={() => setVoiceOpen(true)} disabled={ready} aria-label="Parler au Stratège" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-30"><AudioLines size={16} strokeWidth={2} /></button>
+                )}
               </div>
             </form>
             <p className="mt-2 hidden text-center text-xs text-muted-foreground min-[641px]:block">Entrée pour envoyer · Maj + Entrée pour un saut de ligne</p>
           </div>
-          <BenefitNote>Vous savez toujours ce qui est compris, ce qui manque et pourquoi la prochaine question est posée.</BenefitNote>
         </div>
         <aside className="sticky top-28 mt-6 hidden min-[641px]:block">{contextPanel}</aside>
       </div>
+      {voiceOpen && (
+        <VoiceMode
+          question={[...messages].reverse().find((m) => m.role === "assistant")?.text ?? ""}
+          incoming={incoming}
+          thinking={thinking}
+          ready={ready}
+          count={count}
+          total={total}
+          onSend={(text) => engine.send(text)}
+          onClose={() => setVoiceOpen(false)}
+          onGenerate={() => { setVoiceOpen(false); onGenerate(engine.context()); }}
+          speak={(text, audio, pace, isCancelled) => (live ? playServerSpeech(text, audio, pace, isCancelled, voiceId) : playBrowserSpeech(text, isCancelled))}
+          voices={live ? voiceList : undefined}
+          voiceId={voiceId}
+          onVoiceChange={setVoiceId}
+          stopSpeaking={(audio) => { audio.pause(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }}
+          transcribe={live ? transcribeAudio : () => Promise.reject(new Error("La voix n’est disponible que dans le produit connecté. En démonstration, répondez par écrit."))}
+          costNote={ready ? `${STRATEGY_COST} crédits au lancement` : undefined}
+        />
+      )}
     </div>
   );
 }

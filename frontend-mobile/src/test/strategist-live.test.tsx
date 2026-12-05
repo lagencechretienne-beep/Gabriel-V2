@@ -62,7 +62,7 @@ describe("Stratège connecté", () => {
       calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null });
       if (url === "/history") return json(history);
       if (url.startsWith("/history/") && url.endsWith("/load")) return analysisLoad();
-      if (url === "/business-context") return json({ messages: [{ role: "assistant", content: "Quelle est votre activité ?" }], context_progress: { understood: [], remaining: ["Identité de l’entreprise", "Vision"] }, is_ready: false, updated_context: {} });
+      if (url.startsWith("/business-context")) return json({ messages: [{ role: "assistant", content: "Quelle est votre activité ?" }], context_progress: { understood: [], remaining: ["Identité de l’entreprise", "Vision"] }, is_ready: false, updated_context: {} });
       if (url === "/context-chat") {
         const next = chatReplies.shift() ?? {};
         return json(next);
@@ -135,7 +135,9 @@ describe("Stratège connecté", () => {
     fireEvent.click(screen.getByRole("button", { name: "Envoyer la réponse" }));
     expect((await screen.findAllByText("Merci, c’est clair. Quelle est votre vision ?")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Votre offre est posée.").length).toBeGreaterThan(0);
-    expect(calls.find((c) => c.url === "/context-chat")?.body).toEqual({ message: "Je propose des ateliers pour décoder les débats." });
+    // L'analyse ouverte est liée à l'entretien : le serveur la relit pour confronter les réponses à l'audience.
+    expect(calls.find((c) => c.url === "/context-chat")?.body).toEqual({ message: "Je propose des ateliers pour décoder les débats.", analysis_id: "cd4d1b59-4d1" });
+    expect(calls.some((c) => c.url === "/business-context?analysis_id=cd4d1b59-4d1")).toBe(true);
     await waitFor(() => expect(screen.getAllByText("1 / 2").length).toBeGreaterThan(0));
 
     chatReplies.push({

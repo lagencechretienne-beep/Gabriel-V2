@@ -3481,7 +3481,9 @@ def context_chat():
 
     try:
         from agents.context_builder.orchestrator import handle_message
-        result = handle_message(uid_cb, message)
+        # Analyse liée à l'entretien : relue côté serveur avec contrôle de propriété.
+        analysis_id = str(data.get('analysis_id') or '').strip()[:64]
+        result = handle_message(uid_cb, message, analysis_id=analysis_id)
         return jsonify(result)
     except Exception as e:
         import traceback; traceback.print_exc()
@@ -3611,7 +3613,8 @@ def business_context():
     folder_id = request.args.get('folder_id', '')
     try:
         from agents.context_builder.orchestrator import resume_or_start
-        state = resume_or_start(uid, folder_id=folder_id)
+        analysis_id = str(request.args.get('analysis_id') or '').strip()[:64]
+        state = resume_or_start(uid, folder_id=folder_id, analysis_id=analysis_id)
         return jsonify(state)
     except Exception as e:
         import traceback; traceback.print_exc()

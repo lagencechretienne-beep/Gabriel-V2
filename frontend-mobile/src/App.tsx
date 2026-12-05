@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, Check, ChevronDown, Coins, Link2, Plus, Sparkles, Youtube } from "lucide-react";
+import { ArrowRight, AudioLines, Check, ChevronDown, Coins, Link2, Plus, Sparkles, Youtube } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BentoCard, CardLabel } from "@/components/dashboard/BentoCard";
 import { BottomNav, type Tab } from "@/components/dashboard/BottomNav";
 import { WorkspaceMenu } from "@/components/dashboard/WorkspaceMenu";
 import { WelcomeScreen } from "@/components/dashboard/WelcomeScreen";
-import { openDesktop } from "@/lib/desktop-bridge";
+import { HomeDock, MoreScreen, SpaceDetail, SpacesScreen, type Space } from "@/components/dashboard/Spaces";
 import { AccountScreen } from "@/components/account/AccountScreen";
 import { AnalysisProgress } from "@/components/dashboard/AnalysisProgress";
 import { VideoLinkComposer } from "@/components/dashboard/VideoLinkComposer";
@@ -22,6 +22,8 @@ import {
   type PsychologistView,
 } from "@/components/dashboard/PsychologistResults";
 import { StrategyExperience } from "@/components/strategist/StrategyExperience";
+import { CreatorExperience } from "@/components/creator/CreatorExperience";
+import { splitSteps } from "@/components/strategist/StrategyResult";
 import { agents } from "@/data/demo";
 import { useAnalysisStore } from "@/data/analysis-context";
 import type { HistoryEntry } from "@/data/analysis-data";
@@ -32,11 +34,13 @@ export function App() {
   const [tab, setTab] = useState<Tab>("accueil");
   const [resultView, setResultView] = useState<PsychologistView>("synthese");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [space, setSpace] = useState<Space | null>(null);
   const [newAnalysisOpen, setNewAnalysisOpen] = useState(false);
   const [agentsOpen, setAgentsOpen] = useState(false);
   const [strategyTransfer, setStrategyTransfer] = useState(false);
-  const [strategyReturnView, setStrategyReturnView] = useState<PsychologistView>("synthese");
   const [strategyLight, setStrategyLight] = useState(false);
+  const [strategyVoice, setStrategyVoice] = useState(false);
+  const [creatorAsk, setCreatorAsk] = useState<{ text: string | null; key: number; job?: string | null; open?: boolean } | null>(null);
   const store = useAnalysisStore();
   const [localEntries, setLocalEntries] = useState<HistoryEntry[]>([]);
   const [notice, setNotice] = useState("");
@@ -54,14 +58,15 @@ export function App() {
 
   const navigate = (next: Tab) => {
     if (next === "stratege") setStrategyTransfer(false);
+    if (next !== "stratege") setStrategyVoice(false);
     if (next !== "stratege") setStrategyLight(false);
+    if (next !== "espaces") setSpace(null);
     setTab(next);
     setMenuOpen(false);
     setAgentsOpen(false);
   };
 
   const openStrategy = () => {
-    setStrategyReturnView(resultView);
     setStrategyTransfer(true);
     setTab("stratege");
     setMenuOpen(false);
@@ -104,16 +109,20 @@ export function App() {
     void store.startAnalysis(url);
   };
 
-  // Le Créateur n'est pas redessiné : on ouvre la version actuelle, sur l'espace de travail de l'analyse (stratégie incluse).
-  const openCreator = async () => {
-    const folderId = store.data.id ? await store.folderIdFor(store.data.id) : null;
-    openDesktop({ agent: "createur", folderId });
+  // Le Créateur a sa propre page. « Écrire ça » (une étape du plan) arrive avec la demande déjà formulée.
+  const strategySuggestion = (() => {
+    const s = store.strategyData;
+    if (!s) return "";
+    return splitSteps(s.thisWeek || "")[0] || s.priorities[0]?.action || s.decision || "";
+  })();
+  // La suggestion est lue au rendu (pas ici) : après l'ouverture d'une autre analyse, elle doit être la sienne.
+  const openCreator = (text?: string, last?: { job: string | null; open: boolean }) => {
+    setCreatorAsk({ text: text ?? null, key: Date.now(), ...(last ?? {}) });
+    navigate("createur");
   };
-
-  const openOther = async (target: Parameters<typeof openDesktop>[0]) => {
-    const folderId = target.agent && store.data.id ? await store.folderIdFor(store.data.id) : null;
-    openDesktop({ ...target, folderId });
-  };
+  const creatorKey = (id: string) => `gabriel:createur:dernier:${id}`;
+  const rememberedJob = (id: string) => { try { return id ? window.localStorage.getItem(creatorKey(id)) : null; } catch { return null; } };
+  const rememberJob = (id: string, job: string) => { try { if (id) window.localStorage.setItem(creatorKey(id), job); } catch { /* stockage indisponible : on garde seulement l'Espace */ } };
 
   const openEntry = async (id: string) => {
     if (store.launch.status !== "idle") store.dismissLaunch();
@@ -124,7 +133,14 @@ export function App() {
     await store.openAnalysis(id);
   };
 
-  const activeAgent = tab === "stratege" ? "stratege" : tab === "accueil" ? "psychologue" : "";
+  const onWelcome = showWelcome && tab === "accueil" && !waiting;
+  const dock = onWelcome ? "accueil" : tab === "espaces" ? "espaces" : tab === "plus" ? "plus" : null;
+  const goHome = () => { setShowWelcome(true); navigate("accueil"); };
+  const openSpaceStrategy = async (s: Space) => {
+    await openEntry(s.analysisId);
+    openStrategy();
+  };
+  const activeAgent = tab === "stratege" ? "stratege" : tab === "createur" ? "createur" : tab === "accueil" ? "psychologue" : "";
 
   return (
     <div className={cn("gabriel-app min-h-dvh overflow-x-clip bg-background", strategyLight && "strategist-light")}>
@@ -144,7 +160,7 @@ export function App() {
               >
                 <span className="flex items-center gap-1">
                   {agents.map((agent) => (
-                    <Avatar key={agent.id} className={cn("h-7 w-7 transition-opacity", activeAgent === agent.id ? "ring-[1.5px] ring-leaf ring-offset-1 ring-offset-muted" : "opacity-55", agent.id === "createur" && "opacity-40")}>
+                    <Avatar key={agent.id} className={cn("h-7 w-7 transition-opacity", activeAgent === agent.id ? "ring-[1.5px] ring-leaf ring-offset-1 ring-offset-muted" : "opacity-55")}>
                       <AvatarImage src={agent.image} alt="" className="object-cover" />
                       <AvatarFallback className="bg-muted text-[10px]">{agent.initials}</AvatarFallback>
                     </Avatar>
@@ -157,8 +173,7 @@ export function App() {
                   {agents.map((agent) => (
                     <button
                       key={agent.id}
-                      disabled={agent.id === "createur" && store.mode !== "live"}
-                      onClick={() => (agent.id === "createur" ? void openCreator() : navigate(agent.id === "stratege" ? "stratege" : "accueil"))}
+                      onClick={() => (agent.id === "createur" ? openCreator() : navigate(agent.id === "stratege" ? "stratege" : "accueil"))}
                       aria-label={agent.name}
                       aria-pressed={activeAgent === agent.id}
                       className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-2 py-1 text-left enabled:active:bg-muted disabled:opacity-45"
@@ -171,8 +186,10 @@ export function App() {
                 </div>
               )}
             </div>
-            {tab === "stratege" ? (
+            {tab === "stratege" || tab === "createur" ? (
               <button onClick={() => navigate("profil")} aria-label={store.credits !== null ? `Crédits : ${store.credits}` : "Crédits"} className="relative grid h-11 w-11 place-items-center justify-self-end rounded-full transition-transform active:scale-95"><Coins size={22} strokeWidth={1.4} />{store.mode === "live" && store.credits !== null && <span className="absolute -bottom-0.5 text-[10px] font-medium tabular-nums">{store.credits}</span>}</button>
+            ) : dock ? (
+              <button onClick={() => { navigate("stratege"); setStrategyVoice(true); }} aria-label="Parler au Stratège" className="grid h-11 w-11 place-items-center justify-self-end rounded-full transition-transform active:scale-95"><AudioLines size={21} strokeWidth={1.6} /></button>
             ) : (
               <button onClick={openNewAnalysis} aria-label="Nouvelle analyse" className="grid h-11 w-11 place-items-center justify-self-end rounded-full transition-transform active:scale-95"><Plus size={22} strokeWidth={1.5} /></button>
             )}
@@ -197,10 +214,9 @@ export function App() {
               {agentsOpen && (
                 <div id="agents-list" className="absolute left-1/2 top-16 w-72 -translate-x-1/2 rounded-[22px] bg-card p-2 shadow-[var(--shadow-soft)]">
                   {agents.map((agent) => (
-                    <button key={agent.id} disabled={agent.id === "createur" && store.mode !== "live"} onClick={() => (agent.id === "createur" ? void openCreator() : navigate(agent.id === "stratege" ? "stratege" : "accueil"))} className="flex min-h-14 w-full items-center gap-3 rounded-2xl p-2 text-left enabled:active:bg-muted disabled:opacity-45">
+                    <button key={agent.id} onClick={() => (agent.id === "createur" ? openCreator() : navigate(agent.id === "stratege" ? "stratege" : "accueil"))} className="flex min-h-14 w-full items-center gap-3 rounded-2xl p-2 text-left active:bg-muted">
                       <Avatar className="h-10 w-10"><AvatarImage src={agent.image} alt="" className="object-cover" /><AvatarFallback>{agent.initials}</AvatarFallback></Avatar>
                       <span className="flex-1"><span className="block text-sm font-medium">{agent.name}</span><span className="text-xs text-muted-foreground">{agent.role}</span></span>
-                      {agent.id === "createur" && store.mode !== "live" && <span className="pr-2 text-xs text-muted-foreground">Écran suivant</span>}
                     </button>
                   ))}
                 </div>
@@ -213,16 +229,36 @@ export function App() {
         </header>
 
         <main key={waiting && tab === "accueil" ? "waiting" : showWelcome && tab === "accueil" ? "welcome" : tab}>
-          {waiting && tab === "accueil" ? <AnalysisProgress onDismiss={() => { store.dismissLaunch(); setShowWelcome(true); }} /> : showWelcome && tab === "accueil" ? <WelcomeScreen onAnalyze={addVideos} /> : (
+          {waiting && tab === "accueil" ? <AnalysisProgress onDismiss={() => { store.dismissLaunch(); setShowWelcome(true); }} /> : showWelcome && tab === "accueil" ? <WelcomeScreen onAnalyze={addVideos} recent={entries} onOpenEntry={store.mode === "live" ? (id) => void openEntry(id) : undefined} /> : (
             <>
               {tab === "accueil" && <ResultGate>{launching && <p role="status" className="mt-4 rounded-2xl bg-card p-3 text-center text-xs text-muted-foreground shadow-[var(--shadow-soft)]">L’analyse se complète… les personas et le détail arrivent.</p>}<Home view={resultView} onViewChange={setResultView} onOpenAll={() => navigate("analyses")} /></ResultGate>}
               {tab === "analyses" && <ResultGate><Analyses /></ResultGate>}
               {tab === "activite" && <ActivityView entries={entries} loading={store.mode === "live" && store.entriesStatus === "loading"} failed={store.mode === "live" && store.entriesStatus === "error"} onOpen={openEntry} onNewAnalysis={openNewAnalysis} />}
+              {tab === "espaces" && (space
+                ? <SpaceDetail space={space} onBack={() => setSpace(null)} onOpenAnalysis={() => void openEntry(space.analysisId)} onOpenStrategy={() => void openSpaceStrategy(space)} onOpenCreator={() => void openEntry(space.analysisId).then(() => openCreator(undefined, { job: space.creatorJob ?? rememberedJob(space.analysisId), open: space.stages.createur }))} />
+                : <SpacesScreen live={store.mode === "live"} entries={entries} onOpenSpace={setSpace} />)}
+              {tab === "plus" && <MoreScreen live={store.mode === "live"} credits={store.credits} onRefreshCredits={store.refreshCredits} onProfile={() => navigate("profil")} onHistory={() => navigate("activite")} onCreator={() => openCreator()} />}
               {tab === "profil" && (store.mode === "live" ? <AccountScreen /> : <Profile />)}
               {tab === "stratege" && <>
-                <FunnelProgress stage="stratege" />
-                <StrategyExperience key={store.mode === "live" ? store.data.id : "demo"} onGoToCreator={store.mode === "live" ? () => void openCreator() : undefined} fromPsychologist={strategyTransfer} backLabel={strategyReturnView === "personas" ? "Retour aux personas" : "Retour à la synthèse"} onBack={() => { setResultView(strategyReturnView); navigate("accueil"); }} onOpenProfile={() => navigate("profil")} onStageChange={setStrategyLight} />
+                <StrategyExperience key={`${store.mode === "live" ? store.data.id : "demo"}-${strategyVoice ? "voix" : "texte"}`} startVoice={strategyVoice} onGoToCreator={() => openCreator()} onWrite={(text) => openCreator(text)} fromPsychologist={strategyTransfer} onOpenProfile={() => navigate("profil")} onStageChange={setStrategyLight} />
               </>}
+              {tab === "createur" && (
+                <CreatorExperience
+                  key={`${store.mode === "live" ? store.data.id : "demo"}-${creatorAsk?.key ?? 0}`}
+                  live={store.mode === "live"}
+                  suggestion={creatorAsk?.text ?? strategySuggestion}
+                  analysisTitle={store.data.analysis.title || undefined}
+                  lastJob={creatorAsk?.job ?? (store.mode === "live" ? rememberedJob(store.data.id) : null)}
+                  openLast={Boolean(creatorAsk?.open)}
+                  onJob={(job) => rememberJob(store.data.id, job)}
+                  personas={store.data.personas.map((p) => p.name)}
+                  faces={Object.fromEntries(store.data.personas.filter((p) => p.image).map((p) => [p.name, p.image as string]))}
+                  analysisId={store.mode === "live" ? store.data.id || undefined : undefined}
+                  folderId={store.mode === "live" && store.data.id ? () => store.folderIdFor(store.data.id) : undefined}
+                  strategy={store.mode === "live" ? store.strategyRaw : null}
+                  onSpent={store.refreshCredits}
+                />
+              )}
             </>
           )}
         </main>
@@ -230,7 +266,7 @@ export function App() {
 
       {notice && <p role="status" className="fixed inset-x-4 bottom-24 z-50 rounded-2xl bg-card p-3 text-center text-xs shadow-[var(--shadow-soft)]" onClick={() => setNotice("")}>{notice}</p>}
       {!showWelcome && tab === "accueil" && resultsReady && <PsychologistActions view={resultView} onViewChange={setResultView} onStrategy={openStrategy} />}
-      {tab !== "accueil" && tab !== "stratege" && <BottomNav tab={tab} onChange={navigate} />}
+      {dock ? <HomeDock current={dock} onHome={goHome} onSpaces={() => navigate("espaces")} onMore={() => navigate("plus")} /> : tab !== "accueil" && tab !== "stratege" && tab !== "createur" && <BottomNav tab={tab} onChange={navigate} />}
 
       <WorkspaceMenu
         open={menuOpen}
@@ -240,7 +276,8 @@ export function App() {
         onNavigate={navigate}
         onNewAnalysis={openNewAnalysis}
         onOpenEntry={openEntry}
-        {...(store.mode === "live" ? { onOpenDesktop: (target: Parameters<typeof openDesktop>[0]) => void openOther(target) } : {})}
+        activeId={!showWelcome ? store.data.id : undefined}
+        backdrop={!showWelcome ? store.data.analysis.thumbnail : undefined}
       />
 
       <NewAnalysisDialog open={newAnalysisOpen} onOpenChange={setNewAnalysisOpen} onAdd={addVideos} />
@@ -260,41 +297,12 @@ function Home({ view, onViewChange, onOpenAll }: { view: PsychologistView; onVie
         <ResultTabs value={view} onChange={onViewChange} />
       </div>
       <div key={view} role="tabpanel" id={`panel-${view}`} aria-labelledby={`tab-${view}`} className="animate-fade pt-3">
-        {view === "synthese" && <EssentialPanel />}
+        {view === "synthese" && <EssentialPanel onSeePersonas={() => onViewChange("personas")} />}
         {view === "chiffres" && <NumbersPanel />}
         {view === "personas" && <PersonaResults />}
         {view === "detail" && <DetailPanel onOpenAll={onOpenAll} />}
       </div>
     </>
-  );
-}
-
-function FunnelProgress({ stage }: { stage: PsychologistView | "stratege" }) {
-  const steps: { id: PsychologistView | "stratege"; label: string }[] = [
-    { id: "synthese", label: "Synthèse" },
-    { id: "personas", label: "Personas" },
-    { id: "stratege", label: "Stratège" },
-  ];
-  const activeIndex = steps.findIndex((step) => step.id === stage);
-
-  return (
-    <ol aria-label="Parcours de l’analyse" className="mt-4 flex min-h-11 items-center gap-2 text-[11px] min-[641px]:mt-5 min-[641px]:max-w-[520px] min-[641px]:text-xs">
-      {steps.map((step, index) => {
-        const complete = index < activeIndex;
-        const current = index === activeIndex;
-        return (
-          <li key={step.id} className="contents">
-            <div aria-current={current ? "step" : undefined} className={cn("flex shrink-0 items-center gap-1.5", current ? "font-medium text-foreground" : "text-muted-foreground")}>
-              <span className={cn("grid h-6 w-6 place-items-center rounded-full", current ? "bg-primary text-primary-foreground" : complete ? "bg-pastel" : "bg-muted text-muted-foreground")}>
-                {complete ? <Check size={12} aria-hidden="true" /> : index + 1}
-              </span>
-              <span>{step.label}</span>
-            </div>
-            {index < steps.length - 1 && <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-border" />}
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 

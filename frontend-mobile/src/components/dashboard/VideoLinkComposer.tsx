@@ -77,10 +77,10 @@ export function VideoLinkComposer({
         setValue(event.target.value);
         setError("");
       }}
-      placeholder={mode === "welcome" ? "Collez un ou plusieurs liens…" : "https://www.youtube.com/watch?v=…"}
+      placeholder={mode === "welcome" ? "Collez un lien YouTube" :"https://www.youtube.com/watch?v=…"}
       aria-describedby={`${hintId}${error ? ` ${errorId}` : ""}`}
       aria-invalid={Boolean(error)}
-      className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+      className={mode === "welcome" ? "h-9 min-w-0 flex-1 bg-transparent px-1 text-[14px] outline-none placeholder:text-muted-foreground" : "h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"}
     />
   );
 
@@ -140,21 +140,22 @@ export function VideoLinkComposer({
   }
 
   return (
-    <form onSubmit={submit} className="mt-auto pt-7">
+    <form onSubmit={submit}>
       <label htmlFor={inputId} className="sr-only">Lien de la vidéo à analyser</label>
-      <div className="rounded-[24px] border border-border bg-card p-[3px] shadow-[var(--shadow-soft)] focus-within:ring-2 focus-within:ring-ring">
-        <div className="flex items-center gap-1.5">
-          <button type="button" onClick={addLinks} disabled={!value.trim()} aria-label="Ajouter le lien à la liste" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors enabled:hover:bg-muted disabled:opacity-35">
-            <Plus size={20} strokeWidth={1.4} />
+      <div className="rounded-[22px] bg-muted p-[3px] transition-shadow focus-within:shadow-[0_0_0_1px_var(--border)]">
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={addLinks} disabled={!value.trim()} aria-label="Ajouter le lien à la liste" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-foreground transition-opacity disabled:text-muted-foreground">
+            <Plus size={18} strokeWidth={1.6} />
           </button>
           {input}
-          <button type="submit" aria-label="Lancer l’analyse" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-transform active:scale-95">
-            <ArrowUp size={21} strokeWidth={1.6} />
+          <button type="submit" aria-label="Lancer l’analyse" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-[transform,opacity] active:scale-95 ${!value.trim() && links.length === 0 ? "opacity-25" : ""}`}>
+            <ArrowUp size={16} strokeWidth={2} />
           </button>
         </div>
         {addedLinks}
       </div>
-      {feedback}
+      <p id={hintId} className="sr-only">Plusieurs liens : séparez-les par un espace ou une virgule.</p>
+      {error && <p id={errorId} role="alert" className="mt-1.5 px-4 text-xs leading-relaxed text-destructive">{error}</p>}
     </form>
   );
 }

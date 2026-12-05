@@ -1,10 +1,10 @@
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StrategyExperience } from "@/components/strategist/StrategyExperience";
 import { buildStrategyReport } from "@/data/strategy";
 
 function renderStrategy() {
-  return render(<StrategyExperience fromPsychologist={false} onBack={vi.fn()} onOpenProfile={vi.fn()} onStageChange={vi.fn()} />);
+  return render(<StrategyExperience fromPsychologist={false} onOpenProfile={vi.fn()} onStageChange={vi.fn()} />);
 }
 
 function openInterview(utils: ReturnType<typeof renderStrategy>) {
@@ -35,7 +35,7 @@ describe("Parcours du Stratège", () => {
     const utils = renderStrategy();
     openInterview(utils);
     expect(utils.getByText("Décrivez votre projet", { exact: true })).toBeInTheDocument();
-    expect(utils.getByPlaceholderText("Décrivez votre projet en quelques mots…")).toBeEnabled();
+    expect(utils.getByPlaceholderText("Décrivez votre projet…")).toBeEnabled();
     expect(utils.getByText("Facultatif")).toBeInTheDocument();
     expect(utils.getByLabelText("Votre réponse au Stratège")).toBeEnabled();
   });
@@ -77,9 +77,14 @@ describe("Parcours du Stratège", () => {
     expect(utils.getByText("Construction de")).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(3000); });
     expect(utils.getByRole("heading", { name: "Votre stratégie" })).toBeInTheDocument();
-    for (const label of ["Synthèse", "Marketing", "Branding", "Plan d’action", "Décision"]) {
+    for (const label of ["Synthèse", "Marketing", "Branding", "Plan d’action", "Fiabilité"]) {
       expect(utils.getAllByText(label, { exact: true }).length).toBeGreaterThan(0);
     }
+    expect(utils.getByRole("toolbar", { name: "Actions sur la stratégie" })).toBeInTheDocument();
+    for (const name of ["Écouter", "Copier", "Télécharger", "Nouvel entretien"]) {
+      expect(utils.getByRole("button", { name })).toBeInTheDocument();
+    }
+    expect(utils.getByRole("button", { name: "Copier la section Synthèse" })).toBeInTheDocument();
     fireEvent.click(utils.getByRole("button", { name: /Passer au Créateur/ }));
     expect(utils.getByText("Le Créateur n’est pas encore construit dans cette démo.")).toBeInTheDocument();
   });
@@ -123,27 +128,40 @@ describe("Parcours du Stratège", () => {
     vi.stubGlobal("webkitSpeechRecognition", RecognitionMock);
     const utils = renderStrategy();
     openInterview(utils);
-    fireEvent.click(utils.getByRole("button", { name: "Commencer l’entretien à la voix" }));
+    fireEvent.click(utils.getByRole("button", { name: "Démarrer la dictée" }));
     expect(utils.getByText("Le Stratège · Écoute")).toBeInTheDocument();
     act(() => { RecognitionMock.current?.transcribe("Je travaille seul avec un budget de mille euros"); });
     fireEvent.click(utils.getByRole("button", { name: "Terminer" }));
     expect(utils.getByLabelText("Votre réponse au Stratège")).toHaveValue("Je travaille seul avec un budget de mille euros");
   });
 
-  it("affiche le lecteur et met la réponse vocale en pause", () => {
-    vi.useFakeTimers();
-    const pause = vi.fn();
-    vi.stubGlobal("speechSynthesis", {
-      getVoices: () => [], addEventListener: vi.fn(), removeEventListener: vi.fn(), cancel: vi.fn(), speak: vi.fn(), pause, resume: vi.fn(),
-    });
-    vi.stubGlobal("SpeechSynthesisUtterance", class { lang = ""; rate = 1; voice = null; onend = null; onerror = null; constructor(public text: string) {} });
+  it("ouvre le mode vocal plein écran, lit la question et revient à l’écrit", async () => {
+    const speak = vi.fn((u: { onend: (() => void) | null }) => { u.onend?.(); });
+    vi.stubGlobal("speechSynthesis", { cancel: vi.fn(), speak, getVoices: () => [], addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.stubGlobal("SpeechSynthesisUtterance", class { lang = ""; onend: (() => void) | null = null; onerror = null; constructor(public text: string) {} });
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
     const utils = renderStrategy();
     openInterview(utils);
-    fireEvent.click(utils.getByRole("button", { name: "Mode vocal" }));
-    answer(utils);
-    expect(utils.getByText("Le Stratège vous répond")).toBeInTheDocument();
-    fireEvent.click(utils.getByRole("button", { name: "Mettre la voix en pause" }));
-    expect(pause).toHaveBeenCalledOnce();
+    fireEvent.click(utils.getByRole("button", { name: "Parler au Stratège" }));
+    const dialog = utils.getByRole("dialog", { name: "Entretien vocal avec le Stratège" });
+    expect(within(dialog).getByText("Touchez pour commencer")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Commencer l’entretien vocal" }));
+    expect(speak).toHaveBeenCalledOnce();
+    // Sans enregistrement possible (démonstration, navigateur de test), on propose l’écrit au lieu de rester bloqué.
+    expect(await within(dialog).findByText(/continuez par écrit/i)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Quitter le mode vocal" }));
+    expect(utils.queryByRole("dialog", { name: "Entretien vocal avec le Stratège" })).not.toBeInTheDocument();
+    expect(utils.getByLabelText("Votre réponse au Stratège")).toBeEnabled();
+  });
+
+  it("remplace le bouton vocal par l’envoi dès qu’une réponse est écrite", () => {
+    const utils = renderStrategy();
+    openInterview(utils);
+    expect(utils.queryByRole("button", { name: "Envoyer la réponse" })).not.toBeInTheDocument();
+    fireEvent.change(utils.getByLabelText("Votre réponse au Stratège"), { target: { value: "Je vends des formations" } });
+    expect(utils.getByRole("button", { name: "Envoyer la réponse" })).toBeEnabled();
+    expect(utils.queryByRole("button", { name: "Parler au Stratège" })).not.toBeInTheDocument();
   });
 
   it("identifie le rapport téléchargé comme un exemple", () => {

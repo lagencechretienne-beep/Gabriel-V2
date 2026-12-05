@@ -199,7 +199,7 @@ def _render(prompt: str, fallback_text: str, fallback_stance: str, *, max_tokens
     return _fallback_utterance(fallback_text, fallback_stance, fallback_next_question)
 
 
-def render_clarification(rejected_labels: list, dimension_question: str) -> dict:
+def render_clarification(rejected_labels: list, dimension_question: str, context: str = "") -> dict:
     """Message quand la réponse était trop vague pour être exploitée —
     posture "clarify" systématique : il ne s'agit pas encore de juger,
     seulement d'obtenir une réponse exploitable."""
@@ -208,12 +208,12 @@ def render_clarification(rejected_labels: list, dimension_question: str) -> dict
         f'L\'utilisateur vient de répondre de façon trop vague sur : {labels}. '
         f"Relance-le pour obtenir un exemple concret, sans répéter mot pour mot "
         f"la question de base (\"{dimension_question}\"). Posture : clarify."
-    )
+    ) + context
     return _render(prompt, f"J'ai besoin d'un peu plus de précision sur ce point. {dimension_question}",
                     "clarify", max_tokens=280, fallback_next_question=dimension_question)
 
 
-def render_transition(extracted_fields: dict, field_labels: dict, next_dimension_question: str) -> dict:
+def render_transition(extracted_fields: dict, field_labels: dict, next_dimension_question: str, context: str = "") -> dict:
     """Message principal : prend position sur ce qui vient d'être dit (pas
     une validation automatique), puis pose la question de la dimension
     suivante."""
@@ -227,11 +227,11 @@ def render_transition(extracted_fields: dict, field_labels: dict, next_dimension
         f"des réponses restent simples : une reconnaissance courte suffit si rien ne justifie plus. "
         f"Termine par cette question : \"{next_dimension_question}\" (reformule-la naturellement, "
         f"ne la recopie pas mot pour mot)."
-    )
+    ) + context
     return _render(prompt, next_dimension_question, "validate", fallback_next_question=next_dimension_question)
 
 
-def render_followup(extracted_fields: dict, field_labels: dict, missing_field_labels: list) -> dict:
+def render_followup(extracted_fields: dict, field_labels: dict, missing_field_labels: list, context: str = "") -> dict:
     """Message quand la dimension en cours n'est PAS encore complète après
     cette réponse : cible UNIQUEMENT les champs encore manquants — jamais la
     question d'ouverture complète, qui redemanderait des points déjà
@@ -250,7 +250,7 @@ def render_followup(extracted_fields: dict, field_labels: dict, missing_field_la
             f"Pose une question naturelle et courte (posture clarify) pour obtenir ces informations "
             f"encore manquantes sur le sujet en cours : {missing}."
         )
-    return _render(prompt, f"Encore un point à préciser sur ce sujet : {missing}.", "clarify")
+    return _render(prompt + context, f"Encore un point à préciser sur ce sujet : {missing}.", "clarify")
 
 
 _COMPLETION_SYSTEM = _GABRIEL_SYSTEM + """
@@ -268,7 +268,7 @@ donner envie de voir la suite — jamais la formule mécanique "vous pouvez
 lancer la génération de la stratégie"."""
 
 
-def render_completion(known_fields: dict) -> dict:
+def render_completion(known_fields: dict, context: str = "") -> dict:
     """Message final quand toutes les dimensions obligatoires sont couvertes
     — une vraie synthèse personnelle générée à partir du contexte réel,
     jamais un texte fixe (un texte identique à chaque entretien, quel que
@@ -279,7 +279,7 @@ def render_completion(known_fields: dict) -> dict:
     prompt = (
         f"Voici tout ce que vous savez de cette entreprise, recueilli pendant l'entretien :\n{lines}\n\n"
         "Livre ta première lecture — storytelling stratégique complet, pas un inventaire."
-    )
+    ) + context
     fallback_text = (
         "Je comprends maintenant l'essentiel de votre entreprise — sa vision, "
         "son modèle économique, ses ressources, ses contraintes, son historique "

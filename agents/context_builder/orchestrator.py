@@ -23,12 +23,20 @@ from agents.context_builder.schema import DIMENSION_BY_KEY, FIELD_LABEL_BY_KEY, 
 from agents.context_builder import question_planner as qp
 from agents.context_builder import answer_extractor as ae
 from agents.context_builder import tone_renderer as tr
+from agents.context_builder import audience_brief as ab
 
 _INTRO_MESSAGE = (
     "Je connais déjà votre audience. Il me manque une chose : vous.\n\n"
     "Racontez-moi votre entreprise avec vos mots — ce que vous vendez, comment "
     "ça rapporte, ce que vous visez, et ce qui vous freine aujourd'hui. Pas "
     "besoin de plan ni d'ordre : je structure derrière."
+)
+
+# Sans analyse liée, Gabriel ne prétend pas connaître l'audience.
+_INTRO_SANS_AUDIENCE = (
+    "Parlez-moi de votre entreprise avec vos mots — ce que vous vendez, à qui, "
+    "comment ça rapporte, ce que vous visez, et ce qui vous freine aujourd'hui. "
+    "Pas besoin de plan ni d'ordre : je structure derrière."
 )
 
 # Utterance statique pour l'ouverture libre — pas d'appel LLM ici (l'invitation
@@ -44,6 +52,26 @@ _INTRO_UTTERANCE = {
     "next_question": "",
     "speech_profile": {"pace": "standard", "emphasis": [], "pause_after": []},
 }
+
+
+def _intro_utterance(has_audience: bool) -> dict:
+    text = _INTRO_MESSAGE if has_audience else _INTRO_SANS_AUDIENCE
+    return {**_INTRO_UTTERANCE, "display_text": text, "speech_text": text}
+
+
+def _context_for(user_id: str, analysis_id: str, dimension_key: str) -> str:
+    """Ce que le Stratège sait en plus pendant ce tour : l'audience analysée (si une
+    analyse est liée) et les repères de sa base stratégique pour le sujet en cours.
+    Aucun appel LLM ; vide en cas d'échec."""
+    audience = ab.audience_brief_for(user_id, analysis_id, db.get_analysis_by_id) if analysis_id else ""
+    hints = ab.expert_hints(dimension_key, audience) if dimension_key else ""
+    return ab.prompt_section(audience, hints)
+
+
+def _ctx(user_id: str, analysis_id: str, dimension_key: str) -> dict:
+    """Argument nommé `context` pour le Tone Renderer, seulement s'il y a quelque chose à dire."""
+    text = _context_for(user_id, analysis_id, dimension_key)
+    return {"context": text} if text else {}
 
 
 # Nombre maximal de réponses sur une même dimension avant de passer à la
@@ -122,7 +150,7 @@ def _state_payload(user_id, session, fields):
     }
 
 
-def resume_or_start(user_id: str, folder_id: str = '') -> dict:
+def resume_or_start(user_id: str, folder_id: str = '', analysis_id: str = '') -> dict:
     """Appelé au chargement de la page. Reprend la session active de
     l'utilisateur si elle existe (reprise de session), sinon en démarre une
     nouvelle et pose la première question."""
@@ -151,9 +179,10 @@ def resume_or_start(user_id: str, folder_id: str = '') -> dict:
         # d'une dimension précise. handle_message() détecte la toute
         # première réponse et scanne les 7 dimensions à la fois.
         db.update_context_session(session_id, user_id, current_dimension=nxt['key'])
-        utterance = _INTRO_UTTERANCE
+        has_audience = bool(analysis_id and ab.audience_brief_for(user_id, analysis_id, db.get_analysis_by_id))
+        utterance = _intro_utterance(has_audience)
     else:
-        utterance = tr.render_completion(fields)
+        utterance = tr.render_completion(fields, **_ctx(user_id, analysis_id, ''))
 
     db.save_context_message(session_id, user_id, 'assistant', utterance['display_text'],
                              dimension_key=nxt['key'] if nxt else '')
@@ -165,7 +194,7 @@ def resume_or_start(user_id: str, folder_id: str = '') -> dict:
     return payload
 
 
-def handle_message(user_id: str, message: str) -> dict:
+def handle_message(user_id: str, message: str, analysis_id: str = '') -> dict:
     """Traite un message utilisateur dans la session active — le cœur de
     /context-chat. Crée une session si aucune n'existe (défensif, ne devrait
     pas arriver en usage normal puisque resume_or_start tourne au chargement)."""
@@ -195,7 +224,7 @@ def handle_message(user_id: str, message: str) -> dict:
         db.save_context_message(session_id, user_id, 'user', message, dimension_key='')
         # Tout est déjà couvert — pas de dimension à traiter, on ne casse pas
         # pour autant : on répond simplement que le contexte est déjà complet.
-        utterance = tr.render_completion(fields)
+        utterance = tr.render_completion(fields, **_ctx(user_id, analysis_id, ''))
         db.save_context_message(session_id, user_id, 'assistant', utterance['display_text'])
         payload = _state_payload(user_id, session, fields)
         payload['reply'] = _with_state(utterance, True)
@@ -244,7 +273,8 @@ def handle_message(user_id: str, message: str) -> dict:
     dim_now = DIMENSION_BY_KEY.get(current_dim)
 
     if rejected_vague and not extracted:
-        utterance = tr.render_clarification(rejected_vague, dim_now['opening_question'] if dim_now else '')
+        utterance = tr.render_clarification(rejected_vague, dim_now['opening_question'] if dim_now else '',
+                                            **_ctx(user_id, analysis_id, current_dim))
         # On reste sur la même dimension — pas de progression tant que la
         # réponse n'est pas exploitable.
         db.update_context_session(session_id, user_id, current_dimension=current_dim)
@@ -253,13 +283,16 @@ def handle_message(user_id: str, message: str) -> dict:
         # uniquement ce qui manque au lieu de reposer la question d'ouverture
         # entière (voir tone_renderer.render_followup).
         missing_labels = missing_required_field_labels(current_dim, fields)
-        utterance = tr.render_followup(extracted, FIELD_LABEL_BY_KEY, missing_labels)
+        utterance = tr.render_followup(extracted, FIELD_LABEL_BY_KEY, missing_labels,
+                                       **_ctx(user_id, analysis_id, current_dim))
         db.update_context_session(session_id, user_id, current_dimension=current_dim)
     elif nxt:
-        utterance = tr.render_transition(extracted, FIELD_LABEL_BY_KEY, nxt['opening_question'])
+        # Les repères d'expert portent sur le sujet de la PROCHAINE question.
+        utterance = tr.render_transition(extracted, FIELD_LABEL_BY_KEY, nxt['opening_question'],
+                                         **_ctx(user_id, analysis_id, nxt['key']))
         db.update_context_session(session_id, user_id, current_dimension=nxt['key'])
     else:
-        utterance = tr.render_completion(fields)
+        utterance = tr.render_completion(fields, **_ctx(user_id, analysis_id, ''))
         db.update_context_session(session_id, user_id, status='active', current_dimension='')
 
     db.save_context_message(session_id, user_id, 'assistant', utterance['display_text'],

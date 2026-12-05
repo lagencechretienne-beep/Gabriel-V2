@@ -1,7 +1,7 @@
 import { BarChart3, History, LayoutDashboard, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type Tab = "accueil" | "analyses" | "activite" | "profil" | "stratege";
+export type Tab = "accueil" | "analyses" | "activite" | "profil" | "stratege" | "espaces" | "plus" | "createur";
 const items = [
   { id: "accueil" as const, label: "Synthèse", icon: LayoutDashboard },
   { id: "analyses" as const, label: "Analyses", icon: BarChart3 },

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, CircleAlert, LoaderCircle, Settings2 } from "lucide-react";
+import { ArrowRight, Check, CircleAlert, LoaderCircle, Settings2 } from "lucide-react";
 import { STRATEGY_COST } from "@/data/strategy";
 import { useAnalysisStore } from "@/data/analysis-context";
 import { demoStrategy, type StrategyData } from "@/data/strategy-data";
 import { generateStrategy, type MissingField } from "@/lib/strategist-live";
 import { StrategyInterview } from "./StrategyInterview";
 import { StrategyResult } from "./StrategyResult";
-import { BenefitNote, ExampleBadge, StrategyContextCard, StrategyTitle } from "./StrategyPrimitives";
+import { ExampleBadge, StrategyContextCard, StrategyTitle } from "./StrategyPrimitives";
 import { cn } from "@/lib/utils";
 
 type Stage = "available" | "profile" | "interview" | "generating" | "result" | "error";
@@ -17,11 +17,12 @@ const generationSteps = [
   ["Plan d’action", "Organisation des prochaines étapes"],
 ] as const;
 
-export function StrategyExperience({ fromPsychologist, backLabel = "Retour à la synthèse", onBack, onOpenProfile, onStageChange, onGoToCreator }: {onGoToCreator?: (() => void) | undefined;  fromPsychologist: boolean; backLabel?: string; onBack: () => void; onOpenProfile: () => void; onStageChange: (light: boolean) => void }) {
+export function StrategyExperience({ fromPsychologist, onOpenProfile, onStageChange, onGoToCreator, onWrite, startVoice = false }: {onGoToCreator?: (() => void) | undefined; onWrite?: ((text: string) => void) | undefined; startVoice?: boolean; fromPsychologist: boolean; onOpenProfile: () => void; onStageChange: (light: boolean) => void }) {
   const store = useAnalysisStore();
   const live = store.mode === "live";
   const analysisId = live ? store.data.id : "";
-  const [stage, setStage] = useState<Stage>(() => (live ? (store.strategyData ? "result" : analysisId ? "available" : "interview") : "available"));
+  // Arrivée par le bouton vocal : on ouvre directement l'entretien à la voix.
+  const [stage, setStage] = useState<Stage>(() => (startVoice ? "interview" : live ? (store.strategyData ? "result" : analysisId ? "available" : "interview") : "available"));
   const [generationStep, setGenerationStep] = useState(0);
   const [interviewKey, setInterviewKey] = useState(0);
   const [strategy, setStrategy] = useState<StrategyData | null>(live ? store.strategyData : null);
@@ -93,7 +94,6 @@ export function StrategyExperience({ fromPsychologist, backLabel = "Retour à la
 
   return (
     <div className="strategy-experience">
-      {stage !== "result" && <button onClick={onBack} className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-card px-4 text-xs font-medium shadow-[var(--shadow-soft)]"><ArrowLeft size={15} />{backLabel}</button>}
 
       {stage === "available" && <>
         <StrategyTitle eyebrow="Le Stratège" first="Une analyse est disponible" second="pour ce dossier" description="Gabriel peut générer une stratégie à partir de l’analyse d’audience déjà réalisée et de votre profil business." />
@@ -103,7 +103,6 @@ export function StrategyExperience({ fromPsychologist, backLabel = "Retour à la
           <p className="mt-2 text-center text-xs text-muted-foreground">{STRATEGY_COST} crédits · {live ? (store.credits !== null ? `il vous en reste ${store.credits}` : "débités au lancement") : "débités uniquement lors d’un lancement réel"}</p>
           <button onClick={startInterview} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 text-sm text-muted-foreground">Ou décrivez-moi votre activité maintenant<ArrowRight size={15} /></button>
         </div>
-        <BenefitNote>Vous choisissez entre une décision rapide et un entretien plus précis, sans ressaisir l’analyse.</BenefitNote>
       </>}
 
       {stage === "profile" && <>
@@ -114,10 +113,9 @@ export function StrategyExperience({ fromPsychologist, backLabel = "Retour à la
           <button onClick={onOpenProfile} className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground"><Settings2 size={16} />Compléter mon profil business</button>
           <button onClick={startInterview} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 text-sm text-muted-foreground">Ou décrivez-moi votre activité maintenant<ArrowRight size={15} /></button>
         </div>
-        <BenefitNote>Vous savez exactement ce qui manque et pouvez choisir le formulaire ou la conversation.</BenefitNote>
       </>}
 
-      {stage === "interview" && <StrategyInterview key={interviewKey} fromPsychologist={fromPsychologist} onGenerate={(context) => (live ? void runLive(context) : setStage("generating"))} />}
+      {stage === "interview" && <StrategyInterview key={interviewKey} autoVoice={startVoice && interviewKey === 0} fromPsychologist={fromPsychologist} onGenerate={(context) => (live ? void runLive(context) : setStage("generating"))} />}
 
       {stage === "generating" && <div className="mx-auto max-w-[680px]">
         {!live && <div className="flex items-center gap-2 pt-5"><ExampleBadge /><span className="text-xs text-muted-foreground">Progression simulée</span></div>}
@@ -132,10 +130,9 @@ export function StrategyExperience({ fromPsychologist, backLabel = "Retour à la
           <p className="mt-7 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">{live ? "La génération prend en général 1 à 2 minutes. L’avancement affiché vient du serveur quand il l’indique, sinon il est estimé." : "Dans le produit connecté, vous pourrez quitter cet écran : la stratégie restera disponible dans votre dossier."}</p>
         </div>
         {!live && <button onClick={() => setStage("error")} className="mt-4 min-h-11 text-xs text-muted-foreground underline underline-offset-4">Prévisualiser l’écran d’erreur</button>}
-        <BenefitNote>L’attente devient compréhensible : vous voyez les étapes au lieu d’attendre devant un écran vide.</BenefitNote>
       </div>}
 
-      {stage === "result" && <StrategyResult strategy={live ? (strategy ?? store.strategyData ?? demoStrategy) : demoStrategy} live={live} onNewInterview={startInterview} onGoToCreator={onGoToCreator} />}
+      {stage === "result" && <StrategyResult strategy={live ? (strategy ?? store.strategyData ?? demoStrategy) : demoStrategy} live={live} onNewInterview={startInterview} onGoToCreator={onGoToCreator} onWrite={onWrite} />}
 
       {stage === "error" && <div className="mx-auto max-w-[620px]">
         <StrategyTitle eyebrow="Le Stratège" first="Un problème" second="est survenu" description={live ? "Vous pouvez relancer la même demande sans recommencer l’entretien." : "La génération prend plus de temps que prévu. Vous pouvez relancer la même demande sans recommencer l’entretien."} />
@@ -145,7 +142,6 @@ export function StrategyExperience({ fromPsychologist, backLabel = "Retour à la
           {live && failure?.credits ? <a href="/tarifs" className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground">Voir les tarifs<ArrowRight size={16} /></a> : <button onClick={() => (live ? void runLive(lastContext.current) : setStage("generating"))} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground">Réessayer<ArrowRight size={16} /></button>}
           <button onClick={() => setStage("interview")} className="mt-2 min-h-11 w-full text-sm text-muted-foreground">Revenir à l’entretien</button>
         </div>
-        <BenefitNote>Vous pouvez repartir immédiatement, sans perdre les informations déjà données.</BenefitNote>
       </div>}
     </div>
   );

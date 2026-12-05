@@ -15,7 +15,7 @@ function renderApp() {
 }
 
 function submitLink(link = URL_OK) {
-  const input = screen.getByPlaceholderText(/Collez un ou plusieurs liens/);
+  const input = screen.getByPlaceholderText(/Collez un lien/i);
   fireEvent.change(input, { target: { value: link } });
   fireEvent.submit(input.closest("form")!);
 }
@@ -118,7 +118,7 @@ describe("Lancer une vraie analyse", () => {
     submitLink();
     await screen.findByText("Aucun commentaire trouvé.");
     fireEvent.click(screen.getByRole("button", { name: "Revenir à l’accueil" }));
-    expect(await screen.findByPlaceholderText(/Collez un ou plusieurs liens/)).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText(/Collez un lien/i)).toBeInTheDocument();
   });
 
   it("refuse plusieurs liens à la fois sans rien lancer", async () => {

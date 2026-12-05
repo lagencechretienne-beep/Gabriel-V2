@@ -7,6 +7,8 @@ import { useAnalysisData } from "@/data/analysis-context";
 import type { ReadingChapter } from "@/data/analysis-data";
 import type { Persona } from "@/data/demo";
 import { cn } from "@/lib/utils";
+import { emotionPortrait } from "@/data/portraits";
+import { FineRings, FlowLines, INKS, NightCard } from "@/components/immersive/Immersive";
 
 /* Les quatre lectures d'un résultat : l'essentiel, les chiffres, les personas, le détail. */
 export type PsychologistView = "synthese" | "chiffres" | "personas" | "detail";
@@ -81,55 +83,122 @@ function EmptyContent({ children }: { children: string }) {
 
 /* ── 1. Synthèse : l'audience en dix secondes ── */
 
-function Stat({ value, label }: { value: string; label: string }) {
+/** Petite étiquette posée sur la photo, comme une annotation de données. */
+function GlassChip({ value, label, className }: { value: string; label: string; className?: string }) {
   return (
-    <div className="min-w-0">
-      <p className="text-[22px] font-light leading-none tracking-[-0.03em] tabular-nums">{value}</p>
-      <p className="mt-1.5 text-[11px] leading-tight text-muted-foreground">{label}</p>
+    <div className={cn("glass-chip absolute rounded-[14px] px-3 py-2", className)}>
+      <p className="text-[10.5px] leading-tight text-foreground/70">{label}</p>
+      <p className="text-[15px] font-medium leading-tight tabular-nums">{value}</p>
     </div>
   );
 }
 
-export function EssentialPanel() {
-  const { brief, emotions, stances, questionPct, currents } = useAnalysisData();
-  const dominant = currents[0];
+/** Le visage de l'émotion dominante, ses chiffres posés dessus. Sans émotion reconnue : un dégradé, jamais un visage au hasard. */
+function EmotionHero() {
+  const { emotions, stances, questionPct, personas } = useAnalysisData();
+  const top = emotions[0];
+  if (!top) return null;
+  const portrait = emotionPortrait(top.label, personas.map((p) => p.image));
   const favorable = stances.find((s) => s.id === "favorable");
-  const stats = [
-    emotions[0] ? { value: `${fmt(emotions[0].value)} %`, label: emotions[0].label } : null,
+  const chips = [
     favorable ? { value: `${fmt(favorable.value)} %`, label: "favorables" } : null,
     questionPct !== null ? { value: `${fmt(questionPct)} %`, label: "posent une question" } : null,
-  ].filter((s): s is { value: string; label: string } => s !== null);
+  ].filter((c): c is { value: string; label: string } => c !== null);
+  return (
+    <section aria-label="Émotion dominante" className={cn("settle relative h-[400px] overflow-hidden rounded-[28px]", portrait ? "bg-muted" : "mesh-mint")}>
+      {portrait && <>
+        <img src={portrait} alt="" width={720} height={800} className="absolute inset-0 h-full w-full object-cover object-[50%_25%]" />
+        <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_42%,oklch(0.16_0.005_70/62%)_100%)]" />
+      </>}
+      {!portrait && <FlowLines className="absolute inset-x-6 top-24 h-24 w-[calc(100%-3rem)] text-foreground/40" />}
+      {chips[0] && <GlassChip {...chips[0]} className="left-4 top-4" />}
+      {chips[1] && <GlassChip {...chips[1]} className="right-4 top-[88px]" />}
+      <div className={cn("absolute inset-x-5 bottom-5 flex items-end justify-between gap-3", portrait ? "text-white" : "text-foreground")}>
+        <div className="min-w-0">
+          <p className="numeral text-[80px]">{fmt(top.value)}<span className="text-[34px]"> %</span></p>
+          <p className="mt-1.5 text-[13px] opacity-90">Émotion dominante · <span className="font-medium">{top.label}</span></p>
+        </div>
+        {portrait && <p className="shrink-0 text-right text-[10px] leading-tight opacity-75">Portrait<br />d’illustration</p>}
+      </div>
+    </section>
+  );
+}
+
+/** Spectre émotionnel : un anneau fin par émotion. */
+function EmotionSpectrum() {
+  const { emotions } = useAnalysisData();
+  const top = emotions.slice(0, 4);
+  if (top.length < 2) return null;
+  const items = top.map((e, i) => ({ label: e.label, value: e.value, ink: INKS[i % INKS.length]! }));
+  return (
+    <section className="flex items-center gap-4 rounded-[24px] border border-border bg-card p-4">
+      <FineRings items={items} size={116} label={`Répartition des émotions : ${items.map((e) => `${e.label} ${fmt(e.value)} %`).join(", ")}`} />
+      <div className="min-w-0 flex-1 space-y-2">
+        <p className="text-xs text-muted-foreground">Spectre émotionnel</p>
+        {items.map((e) => (
+          <div key={e.label} className="flex items-baseline justify-between gap-2 text-[13px]">
+            <span className="flex min-w-0 items-center gap-2"><span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: e.ink }} /><span className="truncate">{e.label}</span></span>
+            <span className="shrink-0 tabular-nums" style={{ color: e.ink }}>{fmt(e.value)} %</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Les visages de l'audience : on voit qu'il y a des personnes derrière les chiffres. */
+function PersonaFaces({ onSeePersonas }: { onSeePersonas: () => void }) {
+  const { personas } = useAnalysisData();
+  if (personas.length === 0) return null;
+  return (
+    <button type="button" onClick={onSeePersonas} className="flex w-full items-center gap-3 rounded-[22px] border border-border bg-card p-3 text-left active:scale-[0.99]">
+      <span className="flex shrink-0">
+        {personas.slice(0, 3).map((p, i) => (
+          <span key={p.id} className={cn("grid h-11 w-11 place-items-center overflow-hidden rounded-full border-2 border-card bg-pastel text-[12px]", i > 0 && "-ml-3")}>
+            {p.image ? <img src={p.image} alt="" className="h-full w-full object-cover object-[50%_25%]" /> : personaInitials(p.name)}
+          </span>
+        ))}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14px] font-medium">{personas.length} profils dans votre audience</span>
+        <span className="block truncate text-[12px] text-muted-foreground">{personas.map((p) => p.name).join(" · ")}</span>
+      </span>
+      <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
+    </button>
+  );
+}
+
+export function EssentialPanel({ onSeePersonas }: { onSeePersonas?: (() => void) | undefined }) {
+  const { brief, currents } = useAnalysisData();
+  const dominant = currents[0];
   const [who, insight, action] = brief;
 
   if (brief.length === 0) return <EmptyContent>Le résumé de l’audience apparaîtra ici avec les données de l’analyse.</EmptyContent>;
 
   return (
-    <div className="space-y-6">
-      <p className="text-xs font-medium text-muted-foreground">Votre audience en 10 secondes</p>
+    <div className="space-y-5">
+      <EmotionHero />
       {who && <div><Label>Qui sont-ils</Label><p className="mt-1 text-[15px] leading-relaxed">{who}</p></div>}
       {insight && <div><Label>Ce qu’ils veulent vraiment</Label><p className="mt-1 text-[15px] leading-relaxed">{insight}</p></div>}
       {action && (
-        <div className="rounded-[20px] bg-pastel p-4">
-          <p className="text-xs font-medium">À faire maintenant</p>
-          <p className="mt-1.5 text-[15px] leading-relaxed">{action}</p>
-        </div>
+        <NightCard label="À faire maintenant">
+          <p className="mt-2 text-pretty text-[16px] leading-[1.5] text-white/95">{action}</p>
+        </NightCard>
       )}
       {dominant && (
-        <div>
-          <Label>Courant de pensée dominant</Label>
-          <div className="mt-1.5 flex items-baseline justify-between gap-3">
-            <p className="text-[17px] font-medium leading-snug tracking-[-0.01em]">{dominant.name}</p>
-            <p className="shrink-0 text-[17px] font-light tabular-nums">{fmt(dominant.pct)} %</p>
+        <div className="mesh-dusk rounded-[24px] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <Label>Courant de pensée dominant</Label>
+            <p className="numeral shrink-0 text-[34px]">{fmt(dominant.pct)}<span className="text-[16px]"> %</span></p>
           </div>
-          {dominant.thesis && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{dominant.thesis}</p>}
+          <FlowLines className="mt-1 h-10 w-full text-foreground/60" />
+          <p className="mt-2 text-[17px] font-medium leading-snug tracking-[-0.01em]">{dominant.name}</p>
+          {dominant.thesis && <p className="mt-1 text-sm leading-relaxed text-foreground/70">{dominant.thesis}</p>}
           <CurrentsBar />
         </div>
       )}
-      {stats.length > 0 && (
-        <div className="grid grid-cols-3 gap-3 border-t border-border pt-5">
-          {stats.map((s) => <Stat key={s.label} value={s.value} label={s.label} />)}
-        </div>
-      )}
+      <EmotionSpectrum />
+      {onSeePersonas && <PersonaFaces onSeePersonas={onSeePersonas} />}
     </div>
   );
 }

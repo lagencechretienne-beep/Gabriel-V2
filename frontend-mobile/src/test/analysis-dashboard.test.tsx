@@ -15,7 +15,7 @@ describe("Parcours de la synthèse d’audience", () => {
   it("affiche la page de garde avant les résultats", () => {
     const { getByRole, queryByRole } = render(<Index />);
 
-    expect(getByRole("heading", { name: "Psychologie avancée." })).toBeInTheDocument();
+    expect(getByRole("heading", { name: /Quelle audience on comprend/ })).toBeInTheDocument();
     expect(queryByRole("button", { name: "Détail" })).not.toBeInTheDocument();
   });
 
@@ -90,8 +90,8 @@ describe("Parcours de la synthèse d’audience", () => {
     expect(getByText("France")).toBeInTheDocument();
   });
 
-  it("fait passer par les personas avant le Stratège et revient à l’étape précédente", () => {
-    const { getByRole, getByText, queryByRole } = renderResults();
+  it("fait passer par les personas avant le Stratège, qui a sa propre page", () => {
+    const { getByRole, getAllByRole, getByText, queryByRole } = renderResults();
 
     expect(queryByRole("button", { name: /passer au stratège/i })).not.toBeInTheDocument();
     fireEvent.click(getByRole("button", { name: /voir les chiffres/i }));
@@ -102,7 +102,11 @@ describe("Parcours de la synthèse d’audience", () => {
     fireEvent.click(getByRole("button", { name: /passer au stratège/i }));
     expect(getByRole("heading", { name: /Une analyse est disponible/ })).toBeInTheDocument();
     expect(getByText("Analyse Psychologue", { exact: true })).toBeInTheDocument();
-    fireEvent.click(getByRole("button", { name: /retour aux personas/i }));
+    // Page du Stratège seule : ni frise Synthèse/Personas, ni bouton retour. On revient par le choix d’agent.
+    expect(queryByRole("list", { name: "Parcours de l’analyse" })).not.toBeInTheDocument();
+    expect(queryByRole("button", { name: /retour aux personas/i })).not.toBeInTheDocument();
+    fireEvent.click(getAllByRole("button", { name: "Choisir un agent" })[0]!);
+    fireEvent.click(getAllByRole("button", { name: "Psychologue" })[0]!);
 
     expect(getByRole("tab", { name: "Personas" })).toHaveAttribute("aria-selected", "true");
   });
@@ -123,10 +127,10 @@ describe("Parcours de la synthèse d’audience", () => {
   });
 
   it("ajoute un lien YouTube valide à l’historique après la première analyse", () => {
-    const { getByLabelText, getByRole } = renderResults();
+    const { getByLabelText, getByRole, getAllByRole } = renderResults();
 
     fireEvent.click(getByRole("button", { name: "Ouvrir le menu" }));
-    fireEvent.click(getByRole("button", { name: "Nouvel espace" }));
+    fireEvent.click(getAllByRole("button", { name: "Nouvelle analyse" }).at(-1)!);
     fireEvent.change(getByLabelText("Lien de la vidéo YouTube"), { target: { value: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" } });
     fireEvent.click(getByRole("button", { name: /ajouter les vidéos/i }));
 
@@ -145,17 +149,18 @@ describe("Parcours de la synthèse d’audience", () => {
     expect(getAllByRole("button", { name: /Nouvelle vidéo YouTube/ })).toHaveLength(2);
   });
 
-  it("recherche un espace dans le menu et affiche un état vide", () => {
+  it("recherche une analyse dans le menu et affiche un état vide", () => {
     const { getByLabelText, getByRole, queryByRole } = render(<Index />);
 
     fireEvent.click(getByRole("button", { name: "Ouvrir le menu" }));
-    expect(getByRole("heading", { name: "Espaces" })).toBeInTheDocument();
+    expect(getByRole("heading", { name: "Analyses récentes" })).toBeInTheDocument();
+    fireEvent.click(getByRole("button", { name: "Rechercher" }));
 
-    fireEvent.change(getByLabelText("Rechercher un espace"), { target: { value: "direct" } });
+    fireEvent.change(getByLabelText("Rechercher une analyse"), { target: { value: "direct" } });
     expect(getByRole("button", { name: /Le direct de la semaine/ })).toBeInTheDocument();
     expect(queryByRole("button", { name: /Le Grand Débat avec/ })).not.toBeInTheDocument();
 
-    fireEvent.change(getByLabelText("Rechercher un espace"), { target: { value: "introuvable" } });
+    fireEvent.change(getByLabelText("Rechercher une analyse"), { target: { value: "introuvable" } });
     expect(getByRole("button", { name: "Effacer la recherche" })).toBeInTheDocument();
   });
 
