@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Coins, LoaderCircle, LogOut, Monitor, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { Check, Coins, LoaderCircle, LogOut, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { BentoCard, CardLabel } from "@/components/dashboard/BentoCard";
 import { useAnalysisStore } from "@/data/analysis-context";
 import { createCheckout, deleteAccount, fetchProfile, fetchUsage, saveProfile, type BusinessProfile, type Usage } from "@/lib/api";
@@ -170,7 +170,6 @@ export function AccountScreen() {
       <BentoCard className="p-5"><ProfileForm /></BentoCard>
 
       <div className="mt-8 space-y-4 px-1">
-        <a href="/orchestrateur?vue=ordinateur" className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground"><Monitor size={16} />Ouvrir la version ordinateur</a>
         <a href="/logout" className="flex min-h-11 items-center gap-2 text-sm"><LogOut size={16} />Se déconnecter</a>
         {email && <DeleteAccountBlock email={email} />}
       </div>

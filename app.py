@@ -2296,32 +2296,25 @@ def createur_page():
     return resp
 
 
-# ─── Version mobile (frontend-mobile, servie à /m) ───────────────────────────
+# ─── Version mobile officielle (frontend-mobile, servie à /m) ───────────────────────────
 # Inactive tant que MOBILE_VERSION_ENABLED n'est pas « true » (voir core/mobile_view.py).
 from core import mobile_view as _mobile_view
 
 
 @app.before_request
 def _mobile_redirect():
-    """Renvoie les TÉLÉPHONES vers /m depuis les pages d'application ; l'utilisateur garde le choix (?vue=)."""
+    """Renvoie les TÉLÉPHONES vers /m depuis les pages d'application."""
     if _mobile_view.should_redirect(os.environ, request.path, request.method,
-                                    request.headers.get('User-Agent', ''), request.args, request.cookies):
+                                    request.headers.get('User-Agent', ''), request.args):
         return redirect('/m')
     return None
 
 
-@app.after_request
-def _mobile_remember_view(response):
-    """?vue=ordinateur mémorise la version ordinateur ; ?vue=mobile l'efface."""
-    if not _mobile_view.is_enabled(os.environ):
-        return response
-    choice = _mobile_view.requested_view(request.args)
-    if choice == 'ordinateur':
-        response.set_cookie(_mobile_view.VIEW_COOKIE, 'ordinateur', max_age=_mobile_view.VIEW_COOKIE_MAX_AGE,
-                            samesite='Lax', secure=request.is_secure, httponly=True)
-    elif choice == 'mobile':
-        response.delete_cookie(_mobile_view.VIEW_COOKIE)
-    return response
+@app.context_processor
+def _inject_mobile_app_phone():
+    """Vrai sur un téléphone quand la version mobile est active : l'avis « conçu pour ordinateur » n'a plus lieu d'être."""
+    return {'mobile_app_phone': _mobile_view.is_enabled(os.environ)
+                                and _mobile_view.is_phone(request.headers.get('User-Agent', ''))}
 
 
 @app.route('/m')
@@ -2333,7 +2326,7 @@ def mobile_page(_suite=''):
         return ('', 404)
     # Réservé aux téléphones : ordinateur et tablette gardent leur propre version.
     if not _mobile_view.is_phone(request.headers.get('User-Agent', '')):
-        return redirect('/orchestrateur?vue=ordinateur')
+        return redirect('/orchestrateur')
     user = current_user() or {}
     resp = make_response(render_template('gabriel_mobile.html', current_user=user))
     resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate'

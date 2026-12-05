@@ -1,5 +1,7 @@
 {# Avis affiché uniquement sur petit écran : Gabriel est conçu pour ordinateur. Inclus dans la page d'accueil,
-   l'application et les pages héritées de base.html. Se ferme d'un clic et ne revient pas pendant la session. #}
+   l'application et les pages héritées de base.html. Se ferme d'un clic et ne revient pas pendant la session.
+   Jamais sur un téléphone quand la version mobile (/m) est active. #}
+{% if not mobile_app_phone %}
 <div class="avis-ordinateur" id="avis-ordinateur" role="note" hidden>
   <p><strong>Gabriel est conçu pour ordinateur.</strong> Sur téléphone, certains écrans sont réduits : pour une meilleure expérience, ouvrez-le sur un ordinateur.</p>
   <button type="button" id="avis-ordinateur-ok">Compris</button>
@@ -37,3 +39,4 @@
     });
   })();
 </script>
+{% endif %}

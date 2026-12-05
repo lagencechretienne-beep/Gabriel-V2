@@ -1,4 +1,4 @@
-"""Version mobile : détection des téléphones, redirection, choix de l'utilisateur, route /m."""
+"""Version mobile officielle : détection des téléphones, redirection, route /m."""
 import os
 os.environ.setdefault('FLASK_SECRET_KEY', 'test-secret-mobile-view-0123456789')
 os.environ.setdefault('MISTRAL_API_KEY', 'test-key')
@@ -27,20 +27,18 @@ def test_detection_des_telephones():
 
 
 def test_inactif_par_defaut():
-    assert not mobile_view.should_redirect({}, '/orchestrateur', 'GET', IPHONE, {}, {})
+    assert not mobile_view.should_redirect({}, '/orchestrateur', 'GET', IPHONE)
 
 
 def test_regles_de_redirection():
     env = {'MOBILE_VERSION_ENABLED': 'true'}
-    go = lambda path='/orchestrateur', ua=IPHONE, args=None, cookies=None, method='GET': mobile_view.should_redirect(env, path, method, ua, args or {}, cookies or {})
+    go = lambda path='/orchestrateur', ua=IPHONE, args=None, method='GET': mobile_view.should_redirect(env, path, method, ua, args or {})
     assert go()
     assert go('/psychologue') and go('/stratege') and go('/createur')
     assert not go('/')                                   # la page publique n'est jamais redirigée
     assert not go('/analyze', method='POST')             # l'API non plus
     assert not go(ua=IPAD) and not go(ua=MAC)            # tablettes et ordinateurs restent
-    assert not go(args={'vue': 'ordinateur'})            # choix explicite
-    assert not go(cookies={'gabriel_view': 'ordinateur'})  # choix mémorisé
-    assert go(args={'vue': 'mobile'}, cookies={'gabriel_view': 'ordinateur'})  # ?vue=mobile reprend la main
+    assert go(args={'vue': 'ordinateur'})               # plus d'échappatoire vers la version ordinateur
     assert not go(args={'embedded': '1'})                # cadre de la version ordinateur
 
 
@@ -80,16 +78,15 @@ def test_ordinateur_et_tablette_restent_sur_la_version_actuelle(client, mobile_o
     assert client.get('/orchestrateur', headers={'User-Agent': IPAD}).status_code == 200
 
 
-def test_choix_ordinateur_memorise(client, mobile_on):
+def test_un_telephone_ne_revient_pas_a_la_version_ordinateur(client, mobile_on):
+    client.set_cookie('gabriel_view', 'ordinateur')  # ancien choix mémorisé : ignoré
     r = client.get('/orchestrateur?vue=ordinateur', headers={'User-Agent': IPHONE})
-    assert r.status_code == 200
-    assert 'gabriel_view=ordinateur' in r.headers.get('Set-Cookie', '')
-    # La requête suivante, sans paramètre, respecte le cookie.
-    assert client.get('/orchestrateur', headers={'User-Agent': IPHONE}).status_code == 200
-    # ?vue=mobile efface le choix.
-    r = client.get('/orchestrateur?vue=mobile', headers={'User-Agent': IPHONE})
     assert r.status_code == 302 and r.headers['Location'].endswith('/m')
-    assert 'gabriel_view=;' in r.headers.get('Set-Cookie', '') or 'Expires=Thu, 01 Jan 1970' in r.headers.get('Set-Cookie', '')
+
+
+def test_avis_ordinateur_absent_sur_telephone(client, mobile_on):
+    assert 'avis-ordinateur' not in client.get('/', headers={'User-Agent': IPHONE}).get_data(as_text=True)
+    assert 'avis-ordinateur' in client.get('/', headers={'User-Agent': IPAD}).get_data(as_text=True)
 
 
 def test_page_m_charge_l_application_et_la_cle_anti_doublon(client, mobile_on):
