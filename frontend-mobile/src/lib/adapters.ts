@@ -224,10 +224,11 @@ export function adaptAnalysis(analysisId: string, full: Raw): AnalysisData {
     questionPct: (() => { const v = num((dashboard["signal_distribution"] as Raw | undefined)?.["question"]); return v === null ? null : round1(v); })(),
     ageBands: adaptAgeBands((full["demographique"] as Raw | undefined)?.["tranches_age"]),
     quotes: list(emotionsBlock["commentaires_revelateurs"]).map(unquote).filter(Boolean),
-    chapters: adaptChapters(full["grille_psychologique"] ?? (full["interpretation"] as Raw | undefined)?.["grille"]),
+    chapters: [...adaptChapters(full["grille_psychologique"] ?? (full["interpretation"] as Raw | undefined)?.["grille"]), ...adaptExtraChapters(full)],
     currents: adaptCurrents(full["courants_de_pensee"]),
     currentsNoOpinionPct: num((full["courants_de_pensee"] as Raw | undefined)?.["pct_sans_opinion"]),
     profile: adaptProfile(full["demographique"]),
+    warnings: list(meta["avertissements"]),
   };
 }
 
@@ -312,6 +313,43 @@ export function adaptChapters(raw: unknown): ReadingChapter[] {
     const chapter = { id, title, observation: cleanText(c["observation"]), interpretation: cleanText(c["interpretation"]), implication: cleanText(c["implication"]) };
     return chapter.interpretation || chapter.implication ? [chapter] : [];
   });
+}
+
+/** Problème 29 (6/12/2026) : lectures psy et socio, recommandations, marketing,
+ *  identité, marchés cachés et trajectoire n'existaient pas sur mobile. Chacune
+ *  devient un chapitre de la lecture guidée : phrase clé, ce qu'on observe, ce qu'on peut en faire. */
+export function adaptExtraChapters(full: Raw): ReadingChapter[] {
+  const o = (v: unknown) => ((v && typeof v === "object" ? v : {}) as Raw);
+  const join = (...xs: unknown[]) => xs.flatMap((x) => list(x)).join(" · ");
+  const interp = o(full["interpretation"]);
+  const psy = o(interp["psychologique"]);
+  const soc = o(interp["socio_culturelle"]);
+  const reco = o(full["recommandations"]);
+  const mkt = o(full["marketing"]);
+  const ident = o(full["identitaire"]);
+  const caches = o(full["marches_caches"]);
+  const tr = o(full["transformation"]);
+  const a = o(tr["etat_actuel"]), b = o(tr["etat_desire"]), pont = o(tr["le_pont"]);
+  const segments = (Array.isArray(caches["segments_detectes"]) ? caches["segments_detectes"] : []) as Raw[];
+  const candidats: ReadingChapter[] = [
+    { id: "lecture_psy", title: "Lecture psychologique", interpretation: cleanText(psy["main_insight"]),
+      observation: join(psy["fears"], psy["desires"]), implication: join(psy["decision_drivers"]) },
+    { id: "lecture_socio", title: "Lecture socio-culturelle", interpretation: cleanText(soc["main_insight"]),
+      observation: join(soc["cultural_codes"], soc["group_dynamics"]), implication: join(soc["social_tensions"]) },
+    { id: "recommandations", title: "Ce qu’il faut retenir", interpretation: cleanText(reco["message_central"] ?? reco["insight_strategique_cle"]),
+      observation: cleanText(reco["verite_de_l_audience"]), implication: cleanText(reco["promesse_authentique"]) },
+    { id: "marketing", title: "Marketing", interpretation: join(mkt["angles_de_contenu"]),
+      observation: join(mkt["objections_visibles"], mkt["objections_invisibles"]), implication: join(mkt["hooks_performants"]) },
+    { id: "identite", title: "Cohérence et identité", interpretation: cleanText(ident["recit_dominant"] ?? ident["coherence_percue"]),
+      observation: join(ident["incaherences_detectees"], ident["faiblesses_narratives"]), implication: join(ident["points_de_differenciation"]) },
+    { id: "marches_caches", title: "Marchés cachés", interpretation: cleanText(caches["angle_differentiant"]),
+      observation: segments.map((x) => [cleanText(x["segment"]), cleanText(x["description"])].filter(Boolean).join(" : ")).filter(Boolean).join(" · "),
+      implication: join(caches["opportunites_niche"]) },
+    { id: "trajectoire", title: "Trajectoire", interpretation: cleanText(pont["message_de_passage"] ?? b["transformation_visee"]),
+      observation: [cleanText(a["situation"]), cleanText(a["croyance_bloquante"])].filter(Boolean).join(" · "),
+      implication: [cleanText(pont["ce_dont_ils_ont_besoin"]), cleanText(pont["declencheur_de_transition"])].filter(Boolean).join(" · ") },
+  ];
+  return candidats.filter((c) => c.interpretation || c.implication);
 }
 
 /* ── Historique ── */

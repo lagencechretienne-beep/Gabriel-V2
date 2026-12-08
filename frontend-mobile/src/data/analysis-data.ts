@@ -74,6 +74,8 @@ export type AnalysisData = {
   /** Part des commentaires sans opinion rattachable (remerciements, blagues…), en %. */
   currentsNoOpinionPct: number | null;
   profile: AudienceProfile | null;
+  /** Ce qui a manqué pendant l'analyse (mode dégradé), en clair. Vide si tout a fonctionné. */
+  warnings: string[];
 };
 
 export const EMPTY_ANALYSIS: AnalysisData = {
@@ -99,6 +101,7 @@ export const EMPTY_ANALYSIS: AnalysisData = {
   currents: [],
   currentsNoOpinionPct: null,
   profile: null,
+  warnings: [],
 };
 
 /** Exemple affiché seulement en test et en démonstration (jamais dans le produit connecté). */
@@ -125,6 +128,7 @@ export const demoAnalysis: AnalysisData = {
   currents: demoReading.currents,
   currentsNoOpinionPct: demoReading.currentsNoOpinionPct,
   profile: demoReading.profile,
+  warnings: [],
 };
 
 export const demoHistoryEntries: HistoryEntry[] = demoHistory;

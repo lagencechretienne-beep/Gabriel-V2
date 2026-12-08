@@ -29,6 +29,19 @@ import { useAnalysisStore } from "@/data/analysis-context";
 import type { HistoryEntry } from "@/data/analysis-data";
 import { cn } from "@/lib/utils";
 
+/** Thème clair / noir, mémorisé sur l'appareil. La classe va sur <html> : menus et fenêtres suivent. */
+function useDarkMode(): [boolean, () => void] {
+  const [dark, setDark] = useState(() => { try { return window.localStorage.getItem("gabriel:theme") === "dark"; } catch { return false; } });
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    try { window.localStorage.setItem("gabriel:theme", dark ? "dark" : "light"); } catch { /* stockage indisponible : le choix vaut pour la session */ }
+  }, [dark]);
+  return [dark, () => setDark((d) => !d)];
+}
+
+/** Bouton rond gris, le même langage que les pastilles de la version ordinateur. */
+const PASTILLE = "grid h-11 w-11 place-items-center rounded-full bg-muted text-foreground transition-transform active:scale-95";
+
 export function App() {
   const [showWelcome, setShowWelcome] = useState(true);
   const [tab, setTab] = useState<Tab>("accueil");
@@ -42,6 +55,7 @@ export function App() {
   const [strategyVoice, setStrategyVoice] = useState(false);
   const [creatorAsk, setCreatorAsk] = useState<{ text: string | null; key: number; job?: string | null; open?: boolean } | null>(null);
   const store = useAnalysisStore();
+  const [dark, toggleDark] = useDarkMode();
   const [localEntries, setLocalEntries] = useState<HistoryEntry[]>([]);
   const [notice, setNotice] = useState("");
   const entries = store.mode === "demo" ? [...localEntries, ...store.entries] : store.entries;
@@ -147,8 +161,8 @@ export function App() {
       <div className="mx-auto max-w-[430px] px-4 pb-32 min-[641px]:max-w-[1180px] min-[641px]:px-8 min-[641px]:pb-10">
         <header className="sticky top-0 z-30 -mx-4 bg-background px-4 pb-1 pt-[max(env(safe-area-inset-top),0.5rem)] min-[641px]:-mx-8 min-[641px]:px-8 min-[641px]:pb-4 min-[641px]:pt-5">
           <div className="grid h-12 grid-cols-[44px_1fr_44px] items-center min-[641px]:hidden">
-            <button onClick={() => setMenuOpen(true)} aria-label="Ouvrir le menu" className="grid h-11 w-11 place-items-center rounded-full transition-transform active:scale-95">
-              <span className="flex w-5 flex-col gap-[5px]" aria-hidden><span className="h-px w-5 bg-foreground" /><span className="h-px w-5 bg-foreground" /><span className="h-px w-3 bg-foreground" /></span>
+            <button onClick={() => setMenuOpen(true)} aria-label="Ouvrir le menu" className={PASTILLE}>
+              <span className="flex w-4 flex-col gap-[4px]" aria-hidden><span className="h-[1.5px] w-4 rounded-full bg-foreground" /><span className="h-[1.5px] w-4 rounded-full bg-foreground" /><span className="h-[1.5px] w-2.5 rounded-full bg-foreground" /></span>
             </button>
             <div className="relative justify-self-center">
               <button
@@ -156,42 +170,43 @@ export function App() {
                 aria-expanded={agentsOpen}
                 aria-controls="agents-list-mobile"
                 aria-label="Choisir un agent"
-                className="flex h-10 items-center gap-1 rounded-full bg-muted px-1.5 transition-transform active:scale-95"
+                className="agent-capsule flex h-11 items-center gap-1.5 rounded-full bg-muted pl-1.5 pr-2.5 transition-transform active:scale-95"
               >
-                <span className="flex items-center gap-1">
+                <span className="flex items-center gap-1.5">
                   {agents.map((agent) => (
-                    <Avatar key={agent.id} className={cn("h-7 w-7 transition-opacity", activeAgent === agent.id ? "ring-[1.5px] ring-leaf ring-offset-1 ring-offset-muted" : "opacity-55")}>
+                    <Avatar key={agent.id} className={cn("h-8 w-8 transition-shadow", activeAgent === agent.id && "agent-on ring-[1.5px] ring-foreground ring-offset-[1.5px] ring-offset-muted")}>
                       <AvatarImage src={agent.image} alt="" className="object-cover" />
                       <AvatarFallback className="bg-muted text-[10px]">{agent.initials}</AvatarFallback>
                     </Avatar>
                   ))}
                 </span>
-                <ChevronDown size={13} className={agentsOpen ? "rotate-180 transition-transform" : "transition-transform"} />
+                <ChevronDown size={14} className={cn("agent-chevron transition-transform", agentsOpen && "rotate-180")} />
               </button>
               {agentsOpen && (
-                <div id="agents-list-mobile" role="group" aria-label="Agents disponibles sur mobile" className="animate-fade absolute left-1/2 top-12 z-40 w-[248px] -translate-x-1/2 rounded-[20px] border border-border bg-card p-1.5 shadow-[0_12px_32px_-16px_oklch(0_0_0/25%)]">
+                <div id="agents-list-mobile" role="group" aria-label="Agents disponibles sur mobile" className="agent-list animate-fade absolute left-1/2 top-[52px] z-40 grid w-[264px] -translate-x-1/2 gap-0.5 rounded-[26px] border border-border bg-card p-1.5 shadow-[0_16px_40px_-16px_oklch(0_0_0/28%)]">
                   {agents.map((agent) => (
                     <button
                       key={agent.id}
                       onClick={() => (agent.id === "createur" ? openCreator() : navigate(agent.id === "stratege" ? "stratege" : "accueil"))}
                       aria-label={agent.name}
                       aria-pressed={activeAgent === agent.id}
-                      className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-2 py-1 text-left enabled:active:bg-muted disabled:opacity-45"
+                      className={cn("flex min-h-14 w-full items-center gap-3 rounded-full py-1.5 pl-1.5 pr-4 text-left transition-colors enabled:active:bg-muted disabled:opacity-45", activeAgent === agent.id && "agent-row-on bg-muted")}
                     >
-                      <Avatar className="h-8 w-8 shrink-0"><AvatarImage src={agent.image} alt="" className="object-cover" /><AvatarFallback className="bg-muted text-[10px]">{agent.initials}</AvatarFallback></Avatar>
-                      <span className="flex-1"><span className="block text-sm font-medium">{agent.name}</span><span className="block text-[11px] text-muted-foreground">{agent.role}</span></span>
-                      {activeAgent === agent.id && <Check size={17} strokeWidth={1.7} aria-hidden="true" />}
+                      <Avatar className="h-10 w-10 shrink-0"><AvatarImage src={agent.image} alt="" className="object-cover" /><AvatarFallback className="bg-muted text-[10px]">{agent.initials}</AvatarFallback></Avatar>
+                      <span className="flex-1"><span className="agent-name block text-[15px] font-medium">{agent.name}</span><span className="block text-[11.5px] text-muted-foreground">{agent.role}</span></span>
+                      {activeAgent === agent.id && <Check size={17} strokeWidth={1.7} aria-hidden="true" className="agent-check" />}
                     </button>
                   ))}
                 </div>
               )}
             </div>
             {tab === "stratege" || tab === "createur" ? (
-              <button onClick={() => navigate("profil")} aria-label={store.credits !== null ? `Crédits : ${store.credits}` : "Crédits"} className="relative grid h-11 w-11 place-items-center justify-self-end rounded-full transition-transform active:scale-95"><Coins size={22} strokeWidth={1.4} />{store.mode === "live" && store.credits !== null && <span className="absolute -bottom-0.5 text-[10px] font-medium tabular-nums">{store.credits}</span>}</button>
+              // Comme sur ordinateur : le nombre seul ; le libellé complet reste lu par les lecteurs d'écran.
+              <button onClick={() => navigate("profil")} aria-label={store.credits !== null ? `Crédits : ${store.credits}` : "Crédits"} className={cn(PASTILLE, "justify-self-end text-[13px] font-medium tabular-nums")}>{store.mode === "live" && store.credits !== null ? store.credits : <Coins size={18} strokeWidth={1.5} />}</button>
             ) : dock ? (
-              <button onClick={() => { navigate("stratege"); setStrategyVoice(true); }} aria-label="Parler au Stratège" className="grid h-11 w-11 place-items-center justify-self-end rounded-full transition-transform active:scale-95"><AudioLines size={21} strokeWidth={1.6} /></button>
+              <button onClick={() => { navigate("stratege"); setStrategyVoice(true); }} aria-label="Parler au Stratège" className={cn(PASTILLE, "justify-self-end")}><AudioLines size={18} strokeWidth={1.7} /></button>
             ) : (
-              <button onClick={openNewAnalysis} aria-label="Nouvelle analyse" className="grid h-11 w-11 place-items-center justify-self-end rounded-full transition-transform active:scale-95"><Plus size={22} strokeWidth={1.5} /></button>
+              <button onClick={openNewAnalysis} aria-label="Nouvelle analyse" className={cn(PASTILLE, "justify-self-end")}><Plus size={19} strokeWidth={1.7} /></button>
             )}
           </div>
 
@@ -237,7 +252,7 @@ export function App() {
               {tab === "espaces" && (space
                 ? <SpaceDetail space={space} onBack={() => setSpace(null)} onOpenAnalysis={() => void openEntry(space.analysisId)} onOpenStrategy={() => void openSpaceStrategy(space)} onOpenCreator={() => void openEntry(space.analysisId).then(() => openCreator(undefined, { job: space.creatorJob ?? rememberedJob(space.analysisId), open: space.stages.createur }))} />
                 : <SpacesScreen live={store.mode === "live"} entries={entries} onOpenSpace={setSpace} />)}
-              {tab === "plus" && <MoreScreen live={store.mode === "live"} credits={store.credits} onRefreshCredits={store.refreshCredits} onProfile={() => navigate("profil")} onHistory={() => navigate("activite")} onCreator={() => openCreator()} />}
+              {tab === "plus" && <MoreScreen live={store.mode === "live"} credits={store.credits} onRefreshCredits={store.refreshCredits} onProfile={() => navigate("profil")} onHistory={() => navigate("activite")} onCreator={() => openCreator()} dark={dark} onToggleDark={toggleDark} />}
               {tab === "profil" && (store.mode === "live" ? <AccountScreen /> : <Profile />)}
               {tab === "stratege" && <>
                 <StrategyExperience key={`${store.mode === "live" ? store.data.id : "demo"}-${strategyVoice ? "voix" : "texte"}`} startVoice={strategyVoice} onGoToCreator={() => openCreator()} onWrite={(text) => openCreator(text)} fromPsychologist={strategyTransfer} onOpenProfile={() => navigate("profil")} onStageChange={setStrategyLight} />
@@ -266,7 +281,7 @@ export function App() {
 
       {notice && <p role="status" className="fixed inset-x-4 bottom-24 z-50 rounded-2xl bg-card p-3 text-center text-xs shadow-[var(--shadow-soft)]" onClick={() => setNotice("")}>{notice}</p>}
       {!showWelcome && tab === "accueil" && resultsReady && <PsychologistActions view={resultView} onViewChange={setResultView} onStrategy={openStrategy} />}
-      {dock ? <HomeDock current={dock} onHome={goHome} onSpaces={() => navigate("espaces")} onMore={() => navigate("plus")} /> : tab !== "accueil" && tab !== "stratege" && tab !== "createur" && <BottomNav tab={tab} onChange={navigate} />}
+      {dock ? <HomeDock current={dock} onHome={goHome} onSpaces={() => navigate("espaces")} onMore={() => navigate("plus")} dark={dark} onToggleDark={toggleDark} /> : tab !== "accueil" && tab !== "stratege" && tab !== "createur" && <BottomNav tab={tab} onChange={navigate} />}
 
       <WorkspaceMenu
         open={menuOpen}

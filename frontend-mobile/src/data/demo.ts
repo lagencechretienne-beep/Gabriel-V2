@@ -25,7 +25,7 @@ export const profiles = [
 
 /* Les trois agents de Gabriel : leurs vrais portraits, servis par Flask (static/images). */
 export const AGENT_PORTRAITS = {
-  psychologue: "/static/images/psychologue-agent.jpeg",
+  psychologue: "/static/images/personas/p11.jpeg",
   stratege: "/static/images/personas/p2.jpeg",
   createur: "/static/images/createur-agent.jpeg",
 } as const;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { History, Home, Plus, Search, Settings, UserRound, X } from "lucide-react";
+import { History, Home, Mail, Plus, Search, Settings, UserRound, X } from "lucide-react";
 import type { Tab } from "@/components/dashboard/BottomNav";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { HistoryEntry } from "@/data/analysis-data";
@@ -18,6 +18,9 @@ type WorkspaceMenuProps = {
   /** Miniature de l'analyse ouverte : le fond du menu en prend la teinte. */
   backdrop?: string | null | undefined;
 };
+
+// shortcut: adresse de contact encore à fournir — tant qu'elle est vide, le mail s'ouvre sans destinataire.
+const CONTACT_EMAIL = "";
 
 const NAV: Array<{ id: Tab; label: string; icon: typeof Home }> = [
   { id: "accueil", label: "Accueil", icon: Home },
@@ -79,20 +82,20 @@ export function WorkspaceMenu({ open, onOpenChange, tab, entries, onNavigate, on
               <SheetTitle>Menu</SheetTitle>
               <SheetDescription>Naviguez dans Gabriel et retrouvez vos analyses.</SheetDescription>
             </SheetHeader>
-            <button type="button" onClick={() => onOpenChange(false)} aria-label="Fermer le menu" className="-ml-2 mb-4 grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition-colors active:bg-muted">
-              <X size={20} strokeWidth={1.5} />
+            <button type="button" onClick={() => onOpenChange(false)} aria-label="Fermer le menu" className="mb-6 grid h-11 w-11 place-items-center rounded-full bg-foreground/[0.07] text-foreground transition-transform active:scale-95">
+              <X size={18} strokeWidth={1.7} />
             </button>
 
-            <nav aria-label="Navigation principale du menu" className="space-y-1">
+            <nav aria-label="Navigation principale du menu" className="space-y-2">
               {NAV.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   type="button"
                   onClick={() => onNavigate(id)}
                   aria-current={tab === id ? "page" : undefined}
-                  className="flex h-12 w-full items-center gap-4 text-left text-[22px] font-medium tracking-[-0.02em] transition-opacity active:opacity-60"
+                  className="group flex h-12 w-full items-center gap-4 text-left text-[22px] font-medium tracking-[-0.02em] transition-opacity active:opacity-60"
                 >
-                  <Icon size={22} strokeWidth={1.6} />{label}
+                  <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors", tab === id ? "bg-foreground text-background" : "bg-foreground/[0.07] text-foreground/70")}><Icon size={18} strokeWidth={1.7} /></span>{label}
                 </button>
               ))}
             </nav>
@@ -153,6 +156,7 @@ export function WorkspaceMenu({ open, onOpenChange, tab, entries, onNavigate, on
             </button>
             <div className="pointer-events-auto flex h-12 items-center gap-1 rounded-full border border-border bg-card px-1.5 shadow-[0_8px_24px_-12px_oklch(0_0_0/25%)]">
               <button type="button" onClick={openSearch} aria-label="Rechercher" className="grid h-10 w-10 place-items-center rounded-full transition-colors active:bg-muted"><Search size={19} strokeWidth={1.6} /></button>
+              <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Contact Gabriel")}`} aria-label="Nous contacter" className="grid h-10 w-10 place-items-center rounded-full transition-colors active:bg-muted"><Mail size={19} strokeWidth={1.6} /></a>
               <button type="button" onClick={() => onNavigate("profil")} aria-label="Paramètres" className="grid h-10 w-10 place-items-center rounded-full transition-colors active:bg-muted"><Settings size={19} strokeWidth={1.6} /></button>
             </div>
           </div>

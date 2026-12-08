@@ -297,6 +297,60 @@
 .glass-chip { background: oklch(1 0 0 / 72%); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .numeral { font-family: "Inter Tight", ui-sans-serif, system-ui, sans-serif; font-weight: 200; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; line-height: 0.95; }
 
+/* ── Version noire (2026-12-07) : la même que l'ordinateur — fond quasi noir, pastilles gris anthracite,
+ * la menthe en lumière pour l'agent actif. La classe .dark est posée sur <html> pour que les menus
+ * et fenêtres (rendus hors de .gabriel-app) suivent aussi. */
+html.dark,
+html.dark .gabriel-app,
+html.dark .gabriel-app.strategist-light {
+  color-scheme: dark;
+  --background: oklch(0.155 0.004 160);
+  --card: oklch(0.2 0.004 160);
+  --popover: oklch(0.2 0.004 160);
+  --muted: oklch(0.245 0.004 285);
+  --secondary: oklch(0.245 0.004 285);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 12%);
+  --foreground: oklch(0.96 0 0);
+  --card-foreground: oklch(0.96 0 0);
+  --popover-foreground: oklch(0.96 0 0);
+  --secondary-foreground: oklch(0.96 0 0);
+  --accent-foreground: oklch(0.96 0 0);
+  --primary: oklch(0.96 0 0);
+  --primary-foreground: oklch(0.155 0.004 160);
+  --muted-foreground: oklch(0.68 0.008 285);
+  --leaf: oklch(0.82 0.14 157);
+  --neon: oklch(0.82 0.14 157);
+  --ring: oklch(0.82 0.14 157);
+  --pastel: oklch(0.25 0.03 155);
+  --accent: oklch(0.25 0.03 155);
+  --shadow-soft: 0 1px 0 oklch(1 0 0 / 5%) inset, 0 12px 32px -20px oklch(0 0 0 / 70%);
+}
+html.dark .mesh-mint {
+  background:
+    radial-gradient(120% 90% at 8% 0%, oklch(0.32 0.06 158 / 70%) 0%, transparent 60%),
+    radial-gradient(90% 80% at 100% 100%, oklch(0.3 0.04 195 / 60%) 0%, transparent 65%),
+    oklch(0.2 0.006 175);
+}
+html.dark .mesh-dusk {
+  background:
+    radial-gradient(110% 90% at 0% 100%, oklch(0.32 0.05 355 / 60%) 0%, transparent 60%),
+    radial-gradient(100% 90% at 100% 0%, oklch(0.3 0.05 245 / 60%) 0%, transparent 65%),
+    oklch(0.2 0.006 300);
+}
+html.dark .glass-chip { background: oklch(0.2 0.004 160 / 80%); }
+/* La « version verte » de la capsule d'agents, comme sur ordinateur. */
+html.dark .agent-capsule { background: oklch(0.13 0.004 160); }
+html.dark .agent-capsule .agent-on { --tw-ring-color: oklch(0.82 0.14 157); --tw-ring-offset-color: oklch(0.13 0.004 160); }
+html.dark .agent-capsule .agent-chevron { color: oklch(0.82 0.14 157); }
+html.dark .agent-list { background: oklch(0.13 0.004 160); }
+html.dark .agent-list .agent-row-on { background: oklch(0.25 0.03 155); }
+html.dark .agent-list .agent-row-on .agent-name,
+html.dark .agent-list .agent-row-on .agent-check { color: oklch(0.82 0.14 157); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Le visage et le cerveau animés sont dessinés en encre noire : en version noire on les inverse (la menthe garde sa teinte). */
+html.dark .digital-morph { filter: invert(1) hue-rotate(180deg); }

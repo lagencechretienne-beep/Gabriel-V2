@@ -188,7 +188,7 @@ function addList(builder: ReportBuilder, title: string, items: readonly string[]
 }
 
 export async function createAnalysisPdf(fonts: FontAssets, data: AnalysisData) {
-  const { analysis, aspirations, audience, brief, emotions, fears, frustrations, indicators, personas, tones, topComments, worldview } = data;
+  const { analysis, aspirations, audience, brief, chapters, currents, emotions, fears, frustrations, indicators, personas, tones, topComments, warnings, worldview } = data;
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   doc.setTitle("Gabriel — Analyse du Psychologue");
@@ -211,6 +211,8 @@ export async function createAnalysisPdf(fonts: FontAssets, data: AnalysisData) {
   builder.title(analysis.title, 22);
   builder.paragraph(`Synthèse et personas · ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date())}`, { size: 9 });
   builder.space(24);
+  // Problème 4/30 : une analyse en mode dégradé le dit aussi dans le PDF.
+  if (warnings.length) builder.callout("Analyse faite en mode dégradé", warnings.join(" "));
   brief.forEach((insight, index) => {
     builder.callout(["Qui sont-ils", "Insight principal", "Action recommandée"][index] ?? "Enseignement", insight, index === 2);
   });
@@ -246,6 +248,31 @@ export async function createAnalysisPdf(fonts: FontAssets, data: AnalysisData) {
   builder.space(18);
   builder.subheading("Leur besoin profond");
   builder.paragraph(worldview.need);
+
+  // Problème 30 : courants de pensée et lecture guidée manquaient au PDF.
+  if (currents.length) {
+    builder.addPage("Courants de pensée");
+    builder.title("Courants de pensée");
+    builder.paragraph("Part des commentaires rattachés à chaque courant.", { size: 9 });
+    builder.space(12);
+    currents.forEach((current, index) => {
+      builder.metricBar(current.name, current.pct, undefined, index === 0);
+      if (current.thesis) builder.paragraph(current.thesis, { size: 9 });
+      builder.space(6);
+    });
+  }
+
+  chapters.forEach((chapter, index) => {
+    if (index === 0) {
+      builder.addPage("Lecture guidée");
+      builder.title("Lecture guidée");
+    }
+    builder.subheading(chapter.title);
+    if (chapter.interpretation) builder.paragraph(chapter.interpretation);
+    if (chapter.observation) builder.paragraph(`Ce qu’on observe : ${chapter.observation}`, { size: 9 });
+    if (chapter.implication) builder.callout("Ce que vous pouvez en faire", chapter.implication, true);
+    builder.space(8);
+  });
 
   [topComments.slice(0, 5), topComments.slice(5, 10)].forEach((comments, pageIndex) => {
     builder.addPage("Commentaires les plus aimés");

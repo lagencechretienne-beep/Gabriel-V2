@@ -42,9 +42,10 @@ export function ResultTabs({ value, onChange }: { value: PsychologistView; onCha
 
 /** En-tête du résultat : la vidéo, son volume et la fiabilité, sans carte autour. */
 export function AnalysisSummaryCard({ compact = false }: { compact?: boolean }) {
-  const { analysis, reliabilityPct } = useAnalysisData();
+  const { analysis, reliabilityPct, warnings } = useAnalysisData();
   const meta = [
     analysis.commentsRead !== null ? `${analysis.commentsRead} commentaires` : "",
+    analysis.commentsAnalysed !== null ? `${analysis.commentsAnalysed} analysés` : "",
     analysis.reliability ? `${analysis.reliability}${reliabilityPct !== null ? ` · ${reliabilityPct} %` : ""}` : "",
   ].filter(Boolean).join(" · ");
   return (
@@ -59,6 +60,11 @@ export function AnalysisSummaryCard({ compact = false }: { compact?: boolean }) 
       <div className="min-w-0 flex-1">
         <h1 className="line-clamp-2 text-[15px] font-medium leading-snug tracking-[-0.01em]">{analysis.title}</h1>
         {meta && <p className="mt-0.5 truncate text-xs text-muted-foreground">{meta}</p>}
+        {warnings.length > 0 && (
+          <p role="alert" className="mt-1.5 text-xs leading-snug text-foreground/80">
+            <span className="font-medium">Analyse faite en mode dégradé.</span> {warnings.join(" ")}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -374,7 +380,7 @@ export function NumbersPanel() {
       <CurrentsSection />
       <ProfileSection />
       <section>
-        <SectionTitle note={analysis.commentsRead ? `${analysis.commentsRead} commentaires lus` : undefined}>Émotions</SectionTitle>
+        <SectionTitle note={analysis.commentsAnalysed ? `${analysis.commentsAnalysed} commentaires analysés` : undefined}>Émotions</SectionTitle>
         {emotions.length > 0 ? <BarRows label="Répartition des émotions" items={emotions.slice(0, 6)} /> : <EmptyContent>Les émotions ne sont pas disponibles pour cette analyse.</EmptyContent>}
       </section>
       {stances.length > 0 && (

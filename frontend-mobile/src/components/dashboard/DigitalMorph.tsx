@@ -261,7 +261,7 @@ export function DigitalMorph() {
   return (
     <div className="relative mx-auto aspect-[340/290] h-full max-w-full" role="img" aria-label="Un cerveau numérique se transforme en visage d’homme, puis en visage de femme, avant de redevenir un cerveau.">
       <div className={ready ? "invisible h-full w-full" : "h-full w-full"}><StaticBrain /></div>
-      <canvas ref={canvasRef} width={340} height={290} className="absolute inset-0 h-full w-full text-foreground" aria-hidden="true" />
+      <canvas ref={canvasRef} width={340} height={290} className="digital-morph absolute inset-0 h-full w-full text-foreground" aria-hidden="true" />
     </div>
   );
 }

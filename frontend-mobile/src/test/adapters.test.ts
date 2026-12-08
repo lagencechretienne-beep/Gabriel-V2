@@ -83,6 +83,27 @@ describe("Adaptateurs : données absentes", () => {
     expect(adaptAudience([{ genre: "non précisé" }], [])).toBeNull();
   });
 
+  it("ajoute à la lecture guidée les blocs absents du mobile (problème 29)", () => {
+    const d = adaptAnalysis("x", {
+      interpretation: { psychologique: { main_insight: "Ils doutent.", fears: ["être trahis"] }, socio_culturelle: { main_insight: "Un camp se forme." } },
+      recommandations: { message_central: "Montrer des preuves.", promesse_authentique: "Rendre des comptes." },
+      marketing: { angles_de_contenu: ["Les coulisses"], hooks_performants: ["Et si on vérifiait ?"] },
+      identitaire: { recit_dominant: "Le peuple contre les élites." },
+      marches_caches: { angle_differentiant: "Les déçus silencieux", segments_detectes: [{ segment: "Retraités", description: "inquiets" }] },
+      transformation: { le_pont: { message_de_passage: "Je suis électeur déçu qui cherche à croire." } },
+    });
+    expect(d.chapters.map((c) => c.title)).toEqual(["Lecture psychologique", "Lecture socio-culturelle", "Ce qu’il faut retenir",
+      "Marketing", "Cohérence et identité", "Marchés cachés", "Trajectoire"]);
+    expect(d.chapters.find((c) => c.id === "marches_caches")?.observation).toBe("Retraités : inquiets");
+    expect(adaptAnalysis("x", {}).chapters).toEqual([]);
+  });
+
+  it("transmet les avertissements de mode dégradé (problème 4)", () => {
+    expect(adaptAnalysis("x", {}).warnings).toEqual([]);
+    const d = adaptAnalysis("x", { meta: { avertissements: ["Bibliothèque de connaissances indisponible."] } });
+    expect(d.warnings).toEqual(["Bibliothèque de connaissances indisponible."]);
+  });
+
   it("n’invente pas de miniature sans identifiant de vidéo valide", () => {
     const d = adaptAnalysis("x", { top_comments: [{ text: "a", video_id: "pas-valide" }] });
     expect(d.analysis.thumbnail).toBeNull();

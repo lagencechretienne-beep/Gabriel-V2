@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, ChevronRight, FolderClosed, Home, MoreHorizontal, Search } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, FolderClosed, Home, Moon, MoreHorizontal, Search, Sun } from "lucide-react";
 import { fetchWorkspaces, type Workspace } from "@/lib/api";
 import type { HistoryEntry } from "@/data/analysis-data";
 import { cn } from "@/lib/utils";
@@ -181,13 +181,15 @@ export function SpaceDetail({ space, onBack, onOpenAnalysis, onOpenStrategy, onO
 
 type MoreItem = { label: string; hint?: string | undefined; onClick: () => void; disabled?: boolean };
 
-export function MoreScreen({ live, credits, onRefreshCredits, onProfile, onHistory, onCreator }: {
+export function MoreScreen({ live, credits, onRefreshCredits, onProfile, onHistory, onCreator, dark = false, onToggleDark }: {
   live: boolean;
   credits: number | null;
   onRefreshCredits?: (() => void) | undefined;
   onProfile: () => void;
   onHistory: () => void;
   onCreator: () => void;
+  dark?: boolean;
+  onToggleDark?: (() => void) | undefined;
 }) {
   useEffect(() => { if (live) onRefreshCredits?.(); }, [live, onRefreshCredits]);
   const groups: Array<{ title: string; items: MoreItem[]; note?: string }> = [
@@ -198,6 +200,10 @@ export function MoreScreen({ live, credits, onRefreshCredits, onProfile, onHisto
     ] },
     { title: "Agents", items: [
       { label: "Le Créateur", hint: "Scripts, posts, emails", onClick: onCreator },
+    ] },
+    { title: "Application", items: [
+      ...(onToggleDark ? [{ label: "Apparence", hint: dark ? "Noir" : "Clair", onClick: onToggleDark }] : []),
+      { label: "Nous contacter", onClick: () => { window.location.href = `mailto:?subject=${encodeURIComponent("Contact Gabriel")}`; } },
     ] },
   ];
 
@@ -228,23 +234,33 @@ export function MoreScreen({ live, credits, onRefreshCredits, onProfile, onHisto
 }
 
 /** Barre du bas, discrète : trois icônes. */
-export function HomeDock({ current, onHome, onSpaces, onMore }: { current: "accueil" | "espaces" | "plus"; onHome: () => void; onSpaces: () => void; onMore: () => void }) {
+export function HomeDock({ current, onHome, onSpaces, onMore, dark = false, onToggleDark }: { current: "accueil" | "espaces" | "plus"; onHome: () => void; onSpaces: () => void; onMore: () => void; dark?: boolean; onToggleDark?: () => void }) {
   const items = [
     { id: "accueil" as const, label: "Accueil", icon: Home, onClick: onHome },
     { id: "espaces" as const, label: "Espaces", icon: FolderClosed, onClick: onSpaces },
     { id: "plus" as const, label: "Plus", icon: MoreHorizontal, onClick: onMore },
   ];
   return (
-    <nav aria-label="Navigation de l’accueil" className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-background min-[641px]:hidden">
-      <ul className="mx-auto flex h-14 max-w-[300px] items-center justify-around">
+    // Boutons ronds flottants, comme le rail de la version ordinateur : un seul actif, en noir.
+    <nav aria-label="Navigation de l’accueil" className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-background from-60% to-transparent pt-3 min-[641px]:hidden">
+      <ul className="mx-auto flex h-14 items-center justify-center gap-4">
         {items.map(({ id, label, icon: Icon, onClick }) => (
           <li key={id}>
             <button type="button" onClick={onClick} aria-label={label} aria-current={current === id ? "page" : undefined}
-              className={cn("grid h-11 w-14 place-items-center transition-colors", current === id ? "text-foreground" : "text-muted-foreground active:text-foreground")}>
-              <Icon size={21} strokeWidth={current === id ? 1.8 : 1.6} />
+              className={cn("grid h-12 w-12 place-items-center rounded-full transition-[background-color,color,transform] duration-200 active:scale-95", current === id ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}>
+              <Icon size={19} strokeWidth={1.7} />
             </button>
           </li>
         ))}
+        {/* Le choix de la couleur suit les boutons, comme sur ordinateur. */}
+        {onToggleDark && (
+          <li>
+            <button type="button" onClick={onToggleDark} aria-label="Changer le thème" aria-pressed={dark}
+              className="grid h-12 w-12 place-items-center rounded-full bg-muted text-muted-foreground transition-transform active:scale-95">
+              {dark ? <Sun size={19} strokeWidth={1.7} /> : <Moon size={19} strokeWidth={1.7} />}
+            </button>
+          </li>
+        )}
       </ul>
     </nav>
   );
