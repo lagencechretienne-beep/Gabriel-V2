@@ -54,7 +54,8 @@ const pillW = () => Math.min(640, window.innerWidth - 32);
 const cardW = () => Math.min(400, window.innerWidth - 32);
 // La scène vit dans la zone de travail (menus visibles) : la barre se pose au milieu de cette zone, un peu sous le centre.
 const sceneH = () => (typeof document !== "undefined" ? document.querySelector<HTMLElement>(".mo-root")?.clientHeight : 0) || window.innerHeight;
-const homeDy = () => sceneH() * 0.14;
+/* Repos : la barre est à 60 % de la scène sur ordinateur ; sur téléphone elle descend près du bas, au-dessus du clavier. */
+const homeDy = () => sceneH() * (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches ? 0.42 : 0.14);
 
 type Ease = (t: number) => number;
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);

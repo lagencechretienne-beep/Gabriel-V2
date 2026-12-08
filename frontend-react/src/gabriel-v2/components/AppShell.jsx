@@ -176,6 +176,7 @@ export function AppShell({ bootstrap }) {
   // clé enregistrait « false » par défaut et aurait gardé tout le monde en clair.
   // Analyse demandée depuis le menu : transmise au Psychologue, qui la charge.
   const [analysisToOpen, setAnalysisToOpen] = useState(null);
+  const [scriptToOpen, setScriptToOpen] = useState(null);
   // Dernière analyse du Psychologue vue dans cette session : le Créateur s'en sert par défaut.
   const [lastAnalysis, setLastAnalysis] = useState(null);
   // Passage volontaire Ariane → Créateur. Ce contexte reste en mémoire React
@@ -183,6 +184,7 @@ export function AppShell({ bootstrap }) {
   // réactiver une ancienne stratégie par accident.
   const [creatorHandoff, setCreatorHandoff] = useState(null);
   const [darkMode, setDarkMode] = useState(() => {
+    if (window.matchMedia?.('(max-width: 640px)').matches) return false; // téléphone : toujours clair
     try { return window.localStorage.getItem('gabriel-v2:theme') !== 'light'; } catch (_) { return true; }
   });
   const [onboardingOpen, setOnboardingOpen] = useState(onboardingIsPending);
@@ -774,7 +776,7 @@ export function AppShell({ bootstrap }) {
   }, [mobileMenuOpen]);
 
   return <main className={`gv2-shell${mobileMenuOpen ? ' is-mobile-menu-open' : ''}${darkMode ? ' gv2-theme-dark' : ''}${effectiveLeftCollapsed ? ' is-left-collapsed' : ''}${effectiveRightCollapsed ? ' is-right-collapsed' : ''}${isConversationLanding ? ' is-landing' : ''}`} ref={shellRef} style={{ '--gv2-left-width': `${effectiveLeftCollapsed ? 0 : leftWidth}px`, '--gv2-right-width': `${effectiveRightCollapsed ? 0 : rightWidth}px`, '--gv2-discussion-width': `${discussionCollapsed ? 47 : discussionWidth}px` }}>
-    <Sidebar workspaces={workspaces} activeWorkspaceId={activeWorkspaceId} activeWorkspace={activeWorkspace} activeTab={tab} mission={mission} onSelectWorkspace={openWorkspace} onCreateWorkspace={createWorkspace} onDeleteWorkspace={deleteWorkspace} deletingWorkspaceId={deletingWorkspaceId} onSelectConversation={() => selectTab('conversation')} onStartNewConversation={startNewConversation} onStartAnalysis={() => selectTab(DEFAULT_TAB)} onOpenAnalysis={id => { setAnalysisToOpen({ id, at: Date.now() }); selectTab(DEFAULT_TAB); }} onOpenCross={id => { setAnalysisToOpen({ crossId: id, at: Date.now() }); selectTab(DEFAULT_TAB); }} onStartCross={() => { setAnalysisToOpen({ startCross: true, at: Date.now() }); selectTab(DEFAULT_TAB); }} onSelectAgent={selectTab} user={bootstrap.user} collapsed={effectiveLeftCollapsed && !mobileMenuOpen} onToggleCollapsed={toggleNavigation} darkMode={darkMode} onToggleDarkMode={() => setDarkMode(current => !current)} onStartGuide={() => setOnboardingOpen(true)} initialSection={sectionDemandee} />
+    <Sidebar workspaces={workspaces} activeWorkspaceId={activeWorkspaceId} activeWorkspace={activeWorkspace} activeTab={tab} mission={mission} onSelectWorkspace={openWorkspace} onCreateWorkspace={createWorkspace} onDeleteWorkspace={deleteWorkspace} deletingWorkspaceId={deletingWorkspaceId} onSelectConversation={() => selectTab('conversation')} onStartNewConversation={startNewConversation} onStartAnalysis={() => selectTab(DEFAULT_TAB)} onOpenAnalysis={id => { setAnalysisToOpen({ id, at: Date.now() }); selectTab(DEFAULT_TAB); }} onOpenCross={id => { setAnalysisToOpen({ crossId: id, at: Date.now() }); selectTab(DEFAULT_TAB); }} onStartCross={() => { setAnalysisToOpen({ startCross: true, at: Date.now() }); selectTab(DEFAULT_TAB); }} onSelectAgent={selectTab} onOpenScript={item => { setScriptToOpen({ item, at: Date.now() }); selectTab('createur'); }} menuOpen={mobileMenuOpen} accountCredits={displayedCredits} onRefreshCredits={refreshCredits} user={bootstrap.user} collapsed={effectiveLeftCollapsed && !mobileMenuOpen} onToggleCollapsed={toggleNavigation} darkMode={darkMode} onToggleDarkMode={() => setDarkMode(current => !current)} onStartGuide={() => setOnboardingOpen(true)} initialSection={sectionDemandee} />
     {mobileMenuOpen && <button type="button" className="gv2-mobile-backdrop" onClick={() => setMobileMenuOpen(false)} aria-label="Fermer le menu de navigation" />}
     <section className="gv2-main-column">
       <header className="gv2-workspace-header">
@@ -786,10 +788,11 @@ export function AppShell({ bootstrap }) {
             <p className="gv2-navigation-trail" aria-label={`Vous êtes ici : ${currentTabLabel}`}><span>Espace de travail</span><Icon name="chevronRight" size={12} /><strong>{currentTabLabel}</strong></p>
           </div>
           <div className="gv2-header-actions">
+            <button type="button" className="gv2-mobile-new" onClick={() => setAccountMenuOpen(current => !current)} aria-label={`Crédits : ${displayedCredits}. Ouvrir le compte`} aria-expanded={accountMenuOpen}><Icon name="sparkle" size={26} /></button>
             <button className={`gv2-header-icon gv2-theme-toggle${darkMode ? ' is-active' : ''}`} type="button" onClick={() => setDarkMode(current => !current)} aria-label={darkMode ? 'Passer au mode clair' : 'Passer au mode sombre'} title={darkMode ? 'Passer au mode clair' : 'Passer au mode sombre'} aria-pressed={darkMode}><Icon name={darkMode ? 'sun' : 'moon'} size={18} /></button>
             {hasContextToSurface && <button className={`gv2-header-icon gv2-context-toggle${tab === 'createur' ? ' gv2-context-toggle--atelier' : ''}`} type="button" onClick={toggleContext} aria-label={tab === 'createur' ? (effectiveRightCollapsed ? 'Ouvrir l’Atelier' : 'Fermer l’Atelier') : (effectiveRightCollapsed ? 'Afficher le contexte du workspace' : 'Masquer le contexte du workspace')} title={tab === 'createur' ? (effectiveRightCollapsed ? 'Ouvrir l’Atelier' : 'Fermer l’Atelier') : (effectiveRightCollapsed ? 'Afficher le contexte du workspace' : 'Masquer le contexte du workspace')}>{tab === 'createur' ? <span>Atelier</span> : <Icon name="sparkle" size={18} />}</button>}
             <div className="gv2-account-menu-wrap" ref={accountMenuRef}>
-              <button className="gv2-header-credit" type="button" onClick={() => setAccountMenuOpen(current => !current)} aria-label={`Vos crédits : ${displayedCredits}`} title="Voir vos crédits et les offres"><Icon name="sparkle" size={14} /><strong>{displayedCredits}</strong><span>crédits</span></button>
+              <button className="gv2-header-credit" type="button" data-tip={`${displayedCredits} crédits`} onClick={() => setAccountMenuOpen(current => !current)} aria-label={`Vos crédits : ${displayedCredits}`} title="Voir vos crédits et les offres"><Icon name="sparkle" size={14} /><strong>{displayedCredits}</strong><span>crédits</span></button>
               <button className="gv2-header-avatar gv2-header-avatar--button" type="button" onClick={() => setAccountMenuOpen(current => !current)} aria-expanded={accountMenuOpen} aria-controls="gv2-account-menu" aria-label="Ouvrir le menu du compte">{workspaceInitial(bootstrap.user?.name || bootstrap.user?.email || 'Nalay')}</button>
               {accountMenuOpen && <section className="gv2-account-menu" id="gv2-account-menu" aria-label="Compte et crédits">
                 <header><span>{workspaceInitial(bootstrap.user?.name || bootstrap.user?.email || 'Nalay')}</span><div><strong>{bootstrap.user?.name || firstName}</strong><small>{bootstrap.user?.email || 'Votre espace Gabriel'}</small></div></header>
@@ -806,7 +809,7 @@ export function AppShell({ bootstrap }) {
       {tab === 'conversation'
         ? <section className={`gv2-conversation-stage${isConversationLanding ? ' is-landing' : ''}`}><ConversationFeed items={items} firstName={firstName} isSubmitting={isSubmitting} landing={isConversationLanding} /><Composer onSend={sendMessage} disabled={isSubmitting} landing={isConversationLanding} /></section>
         : tab === 'createur'
-          ? <CreatorConversation workspace={activeWorkspace} lastAnalysis={lastAnalysis} creatorHandoff={creatorHandoff} settings={creatorSettings} refinementRequest={creatorRefinementRequest} onHasOutputChange={setCreatorHasOutput} onWorkspaceChange={refreshWorkspace} onSettingsChange={patch => setCreatorSettings(current => ({ ...current, ...patch }))} contextCollapsed={effectiveRightCollapsed} onShowContext={() => setRightCollapsed(false)} />
+          ? <CreatorConversation workspace={activeWorkspace} openScript={scriptToOpen} onScriptOpened={() => setScriptToOpen(null)} lastAnalysis={lastAnalysis} creatorHandoff={creatorHandoff} settings={creatorSettings} refinementRequest={creatorRefinementRequest} onHasOutputChange={setCreatorHasOutput} onWorkspaceChange={refreshWorkspace} onSettingsChange={patch => setCreatorSettings(current => ({ ...current, ...patch }))} contextCollapsed={effectiveRightCollapsed} onShowContext={() => setRightCollapsed(false)} />
           : tab === 'psychologue'
           ? <PsychologueView workspace={activeWorkspace} onWorkspaceChange={refreshWorkspace} onNavigateAgent={selectTab} openAnalysisRequest={analysisToOpen} onAnalysisReady={setLastAnalysis} />
           : tab === 'stratege'

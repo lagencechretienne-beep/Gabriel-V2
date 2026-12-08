@@ -310,42 +310,42 @@ function applyV2EmbeddedPresentation(frameDocument, agentId, darkMode) {
          l'iframe uniquement. */
       body.is-embedded-agent.page-psychologue .input-card {
         background: linear-gradient(135deg, #1d1d19, #171815) !important;
-        border-color: rgba(240,210,162,.24) !important;
+        border-color: rgba(213,213,213,.24) !important;
       }
-      body.is-embedded-agent.page-psychologue :is(.src-tabs, .card-footer) { border-color: rgba(240,210,162,.18) !important; }
-      body.is-embedded-agent.page-psychologue .src-tab { color: #9d9589 !important; }
-      body.is-embedded-agent.page-psychologue .src-tab.active { color: #f1dfc3 !important; }
-      body.is-embedded-agent.page-psychologue .src-tab::after { background: #e0b978 !important; }
-      body.is-embedded-agent.page-psychologue .src-tab:hover:not(.active) { color: #efe0ca !important; background: rgba(214,174,109,.08) !important; }
+      body.is-embedded-agent.page-psychologue :is(.src-tabs, .card-footer) { border-color: rgba(213,213,213,.18) !important; }
+      body.is-embedded-agent.page-psychologue .src-tab { color: #969696 !important; }
+      body.is-embedded-agent.page-psychologue .src-tab.active { color: #e1e1e1 !important; }
+      body.is-embedded-agent.page-psychologue .src-tab::after { background: #bdbdbd !important; }
+      body.is-embedded-agent.page-psychologue .src-tab:hover:not(.active) { color: #e2e2e2 !important; background: rgba(178,178,178,.08) !important; }
       body.is-embedded-agent.page-psychologue .source-platform {
-        border-color: rgba(240,210,162,.23) !important;
+        border-color: rgba(213,213,213,.23) !important;
         background: #26241f !important;
-        color: #d7cbb9 !important;
+        color: #cccccc !important;
       }
-      body.is-embedded-agent.page-psychologue .source-platform:hover { border-color: #d7b273 !important; color: #fff2df !important; }
+      body.is-embedded-agent.page-psychologue .source-platform:hover { border-color: #b5b5b5 !important; color: #f3f3f3 !important; }
       body.is-embedded-agent.page-psychologue .source-platform.is-active {
-        border-color: #e0ba7b !important;
-        background: linear-gradient(135deg, #f0d29f, #d2a466) !important;
-        color: #281e13 !important;
+        border-color: #bebebe !important;
+        background: linear-gradient(135deg, #d5d5d5, #a9a9a9) !important;
+        color: #1f1f1f !important;
       }
-      body.is-embedded-agent.page-psychologue .source-platform:not(.is-active) .source-platform-mark { color: #ead5b8 !important; background: rgba(240,210,162,.13) !important; }
-      body.is-embedded-agent.page-psychologue .source-platform.is-active .source-platform-mark { color: #2a1d10 !important; background: rgba(255,249,238,.7) !important; }
+      body.is-embedded-agent.page-psychologue .source-platform:not(.is-active) .source-platform-mark { color: #d7d7d7 !important; background: rgba(213,213,213,.13) !important; }
+      body.is-embedded-agent.page-psychologue .source-platform.is-active .source-platform-mark { color: #1f1f1f !important; background: rgba(255,249,238,.7) !important; }
       body.is-embedded-agent.page-psychologue .source-link-row {
-        border-color: rgba(240,210,162,.25) !important;
+        border-color: rgba(213,213,213,.25) !important;
         background: #20201b !important;
       }
-      body.is-embedded-agent.page-psychologue .source-link-row:focus-within { border-color: #dbb576 !important; box-shadow: 0 0 0 3px rgba(219,181,118,.12) !important; }
-      body.is-embedded-agent.page-psychologue .source-link-row > svg { color: #e8cfaa !important; }
+      body.is-embedded-agent.page-psychologue .source-link-row:focus-within { border-color: #b9b9b9 !important; box-shadow: 0 0 0 3px rgba(185,185,185,.12) !important; }
+      body.is-embedded-agent.page-psychologue .source-link-row > svg { color: #d2d2d2 !important; }
       body.is-embedded-agent.page-psychologue .source-link-row .input { color: #f2eadf !important; background: transparent !important; }
-      body.is-embedded-agent.page-psychologue .url-check-btn.source-submit { background: #e3bf86 !important; color: #251b10 !important; }
-      body.is-embedded-agent.page-psychologue .url-check-btn.source-submit:hover { background: #f0d3a2 !important; }
-      body.is-embedded-agent.page-psychologue .source-example { color: #9f9688 !important; }
+      body.is-embedded-agent.page-psychologue .url-check-btn.source-submit { background: #c3c3c3 !important; color: #1c1c1c !important; }
+      body.is-embedded-agent.page-psychologue .url-check-btn.source-submit:hover { background: #d6d6d6 !important; }
+      body.is-embedded-agent.page-psychologue .source-example { color: #979797 !important; }
       body.is-embedded-agent.page-psychologue .analyse-btn {
-        border-color: #e2bd83 !important;
-        background: linear-gradient(135deg, #f1d3a0, #d2a566) !important;
-        color: #261b10 !important;
+        border-color: #c1c1c1 !important;
+        background: linear-gradient(135deg, #d6d6d6, #aaaaaa) !important;
+        color: #1d1d1d !important;
       }
-      body.is-embedded-agent.page-psychologue .analyse-btn:hover { background: #f5dcb0 !important; border-color: #f5dcb0 !important; color: #261b10 !important; }
+      body.is-embedded-agent.page-psychologue .analyse-btn:hover { background: #dedede !important; border-color: #dedede !important; color: #1d1d1d !important; }
     ` : ''}
   ` : `
     /* Contrat d'intégration V2 : le shell Gabriel possède déjà l'identité
@@ -740,7 +740,7 @@ function applyV2EmbeddedPresentation(frameDocument, agentId, darkMode) {
       -webkit-backdrop-filter: blur(24px) saturate(125%) !important;
     }
     body.is-embedded-agent.page-stratege #gate-intro .gate-eyebrow {
-      color: #72695d !important;
+      color: #6a6a6a !important;
       font-size: 11px !important;
       font-weight: 650 !important;
       letter-spacing: .12em !important;
@@ -753,34 +753,34 @@ function applyV2EmbeddedPresentation(frameDocument, agentId, darkMode) {
       border: 1px solid rgba(48,44,38,.12) !important;
       border-radius: 50% !important;
       background: linear-gradient(145deg, #2b2823, #171613) !important;
-      color: #f5d9a8 !important;
+      color: #dbdbdb !important;
       box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 10px 22px rgba(32,28,22,.14) !important;
     }
     body.is-embedded-agent.page-stratege #gate-intro .gate-mic::before { display: none !important; }
     body.is-embedded-agent.page-stratege #gate-intro .gate-mic svg { width: 29px !important; height: 29px !important; stroke: currentColor !important; }
     body.is-embedded-agent.page-stratege #gate-intro .gate-question { min-height: 46px !important; color: #5f594f !important; font-size: 13px !important; text-align: center !important; }
     body.is-embedded-agent.page-stratege #gate-intro .gate-question:empty::before { content: 'Expliquez votre besoin avec vos propres mots. Le Stratège structure ensuite les priorités.'; }
-    body.is-embedded-agent.page-stratege #gate-intro .gate-write { color: #71685d !important; }
+    body.is-embedded-agent.page-stratege #gate-intro .gate-write { color: #696969 !important; }
     body.is-embedded-agent.page-stratege .chat-window.is-recording .listening-overlay {
       inset: 20px !important;
-      border: 1px solid rgba(196,157,99,.2) !important;
+      border: 1px solid rgba(161,161,161,.2) !important;
       border-radius: 28px !important;
       background: linear-gradient(145deg, rgba(255,255,255,.9), rgba(239,237,231,.82)) !important;
       box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 24px 56px rgba(41,37,31,.12) !important;
       backdrop-filter: blur(26px) saturate(125%) !important;
       -webkit-backdrop-filter: blur(26px) saturate(125%) !important;
     }
-    body.is-embedded-agent.page-stratege .listening-kicker { display: block !important; color: #9a7648 !important; }
+    body.is-embedded-agent.page-stratege .listening-kicker { display: block !important; color: #7a7a7a !important; }
     body.is-embedded-agent.page-stratege .listening-title { display: block !important; margin: 0 0 10px !important; color: #24211d !important; font-size: 29px !important; font-weight: 430 !important; letter-spacing: -.045em !important; }
     body.is-embedded-agent.page-stratege .listening-copy { display: block !important; max-width: 320px !important; margin: 0 0 22px !important; color: #756d63 !important; font-size: 12px !important; line-height: 1.55 !important; }
     body.is-embedded-agent.page-stratege .listening-transcript { min-height: 70px !important; margin-bottom: 20px !important; color: #4c463e !important; }
     body.is-embedded-agent.page-stratege .listening-mic-btn {
       width: 68px !important; height: 68px !important; margin-bottom: 20px !important;
-      border-color: rgba(196,157,99,.34) !important;
-      background: linear-gradient(145deg, #f4dfbb, #dfb679) !important;
+      border-color: rgba(161,161,161,.34) !important;
+      background: linear-gradient(145deg, #e1e1e1, #bababa) !important;
     }
-    body.is-embedded-agent.page-stratege .listening-mic-btn svg { stroke: #2a1e11 !important; }
-    body.is-embedded-agent.page-stratege .listening-wave span { background: #b28752 !important; }
+    body.is-embedded-agent.page-stratege .listening-mic-btn svg { stroke: #202020 !important; }
+    body.is-embedded-agent.page-stratege .listening-wave span { background: #8c8c8c !important; }
     body.is-embedded-agent.page-stratege .listening-action.primary { background: #2b2823 !important; border-color: #2b2823 !important; color: #fffaf1 !important; }
     /* Architecture de l'écoute : pendant l'enregistrement il n'y a qu'un
        centre de gravité. Les réglages de voix et la barre de session ne
@@ -1698,13 +1698,13 @@ function applyV2EmbeddedPresentation(frameDocument, agentId, darkMode) {
     ${darkMode ? `
       body.is-embedded-agent.page-stratege #gate-intro,
       body.is-embedded-agent.page-stratege .chat-window.is-recording .listening-overlay {
-        border-color: rgba(240,210,162,.2) !important;
+        border-color: rgba(213,213,213,.2) !important;
         background: linear-gradient(145deg, rgba(53,48,40,.92), rgba(23,23,19,.91)) !important;
-        box-shadow: inset 0 1px 0 rgba(255,239,214,.08), 0 24px 56px rgba(0,0,0,.28) !important;
+        box-shadow: inset 0 1px 0 rgba(241,241,241,.08), 0 24px 56px rgba(0,0,0,.28) !important;
       }
-      body.is-embedded-agent.page-stratege :is(#gate-intro .gate-eyebrow, #gate-intro .gate-question, #gate-intro .gate-write, .listening-copy) { color: #d6c7b4 !important; }
+      body.is-embedded-agent.page-stratege :is(#gate-intro .gate-eyebrow, #gate-intro .gate-question, #gate-intro .gate-write, .listening-copy) { color: #c9c9c9 !important; }
       body.is-embedded-agent.page-stratege .listening-title,
-      body.is-embedded-agent.page-stratege .listening-transcript { color: #f5ece0 !important; }
+      body.is-embedded-agent.page-stratege .listening-transcript { color: #ededed !important; }
       body.is-embedded-agent.page-stratege .chat-window.is-recording .listening-overlay::after { background: radial-gradient(circle at 50% 14%, rgba(147,130,255,.19), transparent 39%), linear-gradient(145deg, rgba(45,42,53,.95), rgba(24,24,28,.94)) !important; }
       body.is-embedded-agent.page-stratege .chat-window.is-recording .listening-kicker { color: #c7bbff !important; }
       body.is-embedded-agent.page-stratege .chat-window.is-recording .listening-silence { color: #d5cdfa !important; }
@@ -1724,7 +1724,7 @@ function applyV2EmbeddedPresentation(frameDocument, agentId, darkMode) {
     body.is-embedded-agent.page-stratege {
       --gv2-strategist: #66727d;
       --gv2-sage: #718078;
-      --gv2-champagne: #b08a52;
+      --gv2-champagne: #8e8e8e;
       --gv2-ink: #1d1d1f;
       --gv2-muted: #777b7f;
       --gv2-rule: #e3e5e6;

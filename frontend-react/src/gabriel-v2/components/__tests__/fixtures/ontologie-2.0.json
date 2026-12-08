@@ -1,0 +1,371 @@
+{
+ "ontology": {
+  "schema_version": "2.0",
+  "status": "complete",
+  "reason": null,
+  "method": "llm_proposition_code_validation",
+  "prompt_version": "ontologie-2.2",
+  "collected_comments": 8,
+  "empty_comments": 0,
+  "excluded_comments": 1,
+  "eligible_comments": 7,
+  "not_sent_comments": 0,
+  "classified_comments": 7,
+  "assigned_comments": 7,
+  "unassigned_comments": 0,
+  "coverage_pct": 100.0,
+  "objects": [
+   {
+    "schema_version": "2.0",
+    "object_id": "topic_daf9d7d7fe",
+    "type": "topic",
+    "canonical_label": "Prix jugé trop élevé",
+    "metrics": {
+     "eligible_comments": 7,
+     "classified_comments": 7,
+     "count": 3,
+     "prevalence_pct": 42.9,
+     "explicit_count": null,
+     "explicit_prevalence_pct": null,
+     "implicit_count": null,
+     "coverage_pct": 100.0,
+     "rank_by_prevalence": 1,
+     "emotion_distribution": {
+      "Colère": 2,
+      "Frustration": 1
+     },
+     "emotional_intensity": null
+    },
+    "evidence": {
+     "comment_ids": [
+      "c1",
+      "c2",
+      "c6"
+     ],
+     "explicit_comment_ids": null,
+     "implicit_comment_ids": null,
+     "counterevidence_comment_ids": null,
+     "evidence_status": "sufficient",
+     "strength": "secondary"
+    },
+    "relations": [],
+    "interpretation": {
+     "observation": "Plusieurs personnes trouvent le prix excessif.",
+     "psychological_hypothesis": "Pourrait traduire un sentiment d’injustice.",
+     "plain_language_explanation": "Les gens trouvent que c’est trop cher.",
+     "scientific_reference_ids": null,
+     "alternative_explanations": [
+      "Budget serré"
+     ],
+     "limitations": [
+      "Peu de commentaires"
+     ]
+    },
+    "presentation": {
+     "headline": "Prix jugé trop élevé",
+     "short_description": "Plusieurs personnes trouvent le prix excessif."
+    }
+   },
+   {
+    "schema_version": "2.0",
+    "object_id": "topic_a22cbe792d",
+    "type": "topic",
+    "canonical_label": "Qualité du service client",
+    "metrics": {
+     "eligible_comments": 7,
+     "classified_comments": 7,
+     "count": 2,
+     "prevalence_pct": 28.6,
+     "explicit_count": null,
+     "explicit_prevalence_pct": null,
+     "implicit_count": null,
+     "coverage_pct": 100.0,
+     "rank_by_prevalence": 2,
+     "emotion_distribution": {
+      "Frustration": 1,
+      "Fatigue": 1
+     },
+     "emotional_intensity": null
+    },
+    "evidence": {
+     "comment_ids": [
+      "c4",
+      "c7"
+     ],
+     "explicit_comment_ids": null,
+     "implicit_comment_ids": null,
+     "counterevidence_comment_ids": null,
+     "evidence_status": "sufficient",
+     "strength": "secondary"
+    },
+    "relations": [
+     {
+      "target_id": "pain_ebb8c6db3a",
+      "type": "co_occurs_with",
+      "basis": {
+       "shared_comments": 2,
+       "pct_of_source": 100.0
+      }
+     }
+    ],
+    "interpretation": {
+     "observation": null,
+     "psychological_hypothesis": null,
+     "plain_language_explanation": null,
+     "scientific_reference_ids": null,
+     "alternative_explanations": null,
+     "limitations": null
+    },
+    "presentation": {
+     "headline": "Qualité du service client",
+     "short_description": null
+    }
+   },
+   {
+    "schema_version": "2.0",
+    "object_id": "topic_88087393d3",
+    "type": "topic",
+    "canonical_label": "Remerciements au créateur",
+    "metrics": {
+     "eligible_comments": 7,
+     "classified_comments": 7,
+     "count": 1,
+     "prevalence_pct": 14.3,
+     "explicit_count": null,
+     "explicit_prevalence_pct": null,
+     "implicit_count": null,
+     "coverage_pct": 100.0,
+     "rank_by_prevalence": 3,
+     "emotion_distribution": {
+      "Gratitude": 1
+     },
+     "emotional_intensity": null
+    },
+    "evidence": {
+     "comment_ids": [
+      "c8"
+     ],
+     "explicit_comment_ids": null,
+     "implicit_comment_ids": null,
+     "counterevidence_comment_ids": null,
+     "evidence_status": "limited",
+     "strength": "weak_signal"
+    },
+    "relations": [],
+    "interpretation": {
+     "observation": null,
+     "psychological_hypothesis": null,
+     "plain_language_explanation": null,
+     "scientific_reference_ids": null,
+     "alternative_explanations": null,
+     "limitations": null
+    },
+    "presentation": {
+     "headline": "Remerciements au créateur",
+     "short_description": null
+    }
+   },
+   {
+    "schema_version": "2.0",
+    "object_id": "pain_1748387835",
+    "type": "pain",
+    "canonical_label": "Peur de se faire arnaquer",
+    "metrics": {
+     "eligible_comments": 7,
+     "classified_comments": 7,
+     "count": 2,
+     "prevalence_pct": 28.6,
+     "explicit_count": 1,
+     "explicit_prevalence_pct": 14.3,
+     "implicit_count": 1,
+     "coverage_pct": 100.0,
+     "rank_by_prevalence": 1,
+     "emotion_distribution": {
+      "Peur": 1,
+      "Colère": 1
+     },
+     "emotional_intensity": null
+    },
+    "evidence": {
+     "comment_ids": [
+      "c3",
+      "c1"
+     ],
+     "explicit_comment_ids": [
+      "c3"
+     ],
+     "implicit_comment_ids": [
+      "c1"
+     ],
+     "counterevidence_comment_ids": null,
+     "evidence_status": "sufficient",
+     "strength": "secondary"
+    },
+    "relations": [],
+    "interpretation": {
+     "observation": null,
+     "psychological_hypothesis": null,
+     "plain_language_explanation": null,
+     "scientific_reference_ids": null,
+     "alternative_explanations": null,
+     "limitations": null
+    },
+    "presentation": {
+     "headline": "Peur de se faire arnaquer",
+     "short_description": null
+    }
+   },
+   {
+    "schema_version": "2.0",
+    "object_id": "pain_ebb8c6db3a",
+    "type": "pain",
+    "canonical_label": "Sentiment d’être ignoré",
+    "metrics": {
+     "eligible_comments": 7,
+     "classified_comments": 7,
+     "count": 2,
+     "prevalence_pct": 28.6,
+     "explicit_count": 0,
+     "explicit_prevalence_pct": 0.0,
+     "implicit_count": 2,
+     "coverage_pct": 100.0,
+     "rank_by_prevalence": 2,
+     "emotion_distribution": {
+      "Frustration": 1,
+      "Fatigue": 1
+     },
+     "emotional_intensity": null
+    },
+    "evidence": {
+     "comment_ids": [
+      "c4",
+      "c7"
+     ],
+     "explicit_comment_ids": [],
+     "implicit_comment_ids": [
+      "c4",
+      "c7"
+     ],
+     "counterevidence_comment_ids": null,
+     "evidence_status": "implicit_only",
+     "strength": "secondary"
+    },
+    "relations": [
+     {
+      "target_id": "topic_a22cbe792d",
+      "type": "co_occurs_with",
+      "basis": {
+       "shared_comments": 2,
+       "pct_of_source": 100.0
+      }
+     }
+    ],
+    "interpretation": {
+     "observation": null,
+     "psychological_hypothesis": null,
+     "plain_language_explanation": null,
+     "scientific_reference_ids": null,
+     "alternative_explanations": null,
+     "limitations": null
+    },
+    "presentation": {
+     "headline": "Sentiment d’être ignoré",
+     "short_description": null
+    }
+   }
+  ],
+  "top_topics": [
+   "topic_daf9d7d7fe",
+   "topic_a22cbe792d"
+  ],
+  "top_pains": [
+   "pain_1748387835",
+   "pain_ebb8c6db3a"
+  ],
+  "weak_topics": [
+   "topic_88087393d3"
+  ],
+  "weak_pains": [],
+  "rejected": [
+   {
+    "type": "topic",
+    "label": "ont",
+    "reason": "libellé trop pauvre"
+   },
+   {
+    "type": "pain",
+    "label": "Spam qui pollue",
+    "reason": "aucun commentaire vérifié"
+   }
+  ],
+  "limits": [
+   "Les sujets et douleurs sont proposés par l'IA puis vérifiés par le code ; les pourcentages sont calculés sur les commentaires classés."
+  ]
+ },
+ "comment_index": [
+  {
+   "id": "c1",
+   "text": "Le prix est beaucoup trop cher pour ce que c'est",
+   "likes": 0,
+   "emotion": "Colère",
+   "sentiment": "negatif",
+   "eligible": true
+  },
+  {
+   "id": "c2",
+   "text": "Trop cher, je ne peux pas me le permettre",
+   "likes": 1,
+   "emotion": "Frustration",
+   "sentiment": "negatif",
+   "eligible": true
+  },
+  {
+   "id": "c3",
+   "text": "J'ai peur de me faire arnaquer encore une fois",
+   "likes": 2,
+   "emotion": "Peur",
+   "sentiment": "negatif",
+   "eligible": true
+  },
+  {
+   "id": "c4",
+   "text": "Le service client ne répond jamais",
+   "likes": 3,
+   "emotion": "Frustration",
+   "sentiment": "negatif",
+   "eligible": true
+  },
+  {
+   "id": "c5",
+   "text": "Abonnez-vous à ma chaîne !!!",
+   "likes": 4,
+   "emotion": null,
+   "sentiment": "negatif",
+   "eligible": false
+  },
+  {
+   "id": "c6",
+   "text": "Encore un prix délirant, ils ont perdu la tête",
+   "likes": 5,
+   "emotion": "Colère",
+   "sentiment": "negatif",
+   "eligible": true
+  },
+  {
+   "id": "c7",
+   "text": "Personne ne répond au service client, c'est épuisant",
+   "likes": 6,
+   "emotion": "Fatigue",
+   "sentiment": "negatif",
+   "eligible": true
+  },
+  {
+   "id": "c8",
+   "text": "Merci pour la vidéo",
+   "likes": 7,
+   "emotion": "Gratitude",
+   "sentiment": "negatif",
+   "eligible": true
+  }
+ ]
+}

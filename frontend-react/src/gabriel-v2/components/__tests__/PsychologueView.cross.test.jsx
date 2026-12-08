@@ -55,10 +55,10 @@ describe('Mode Cross Analyse', () => {
       .toHaveAttribute('aria-pressed', 'true');
     const champ = screen.getByPlaceholderText(/Ajoutez une audience/);
     expect(champ).toBeInTheDocument();
-    // L'activation seule garde la capsule de la Hero intacte. La surface
-    // étendue n'apparaît qu'après la reconnaissance d'une vraie audience.
-    expect(champ.closest('.gv2-psy-workspace')).toHaveClass('is-cross');
-    expect(champ.closest('.gv2-psy-workspace')).not.toHaveClass('has-preview', 'has-sources');
+    // Scène psy-v2 : la puce Cross est active, et la file d'audiences n'apparaît
+    // qu'après la reconnaissance d'une vraie audience.
+    expect(screen.getByRole('button', { name: /Cross Analyse/ })).toHaveClass('is-active');
+    expect(screen.queryByLabelText('Audiences à comparer')).toBeNull();
   });
 
   it('refuse de comparer une seule audience', async () => {

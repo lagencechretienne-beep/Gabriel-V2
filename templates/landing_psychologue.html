@@ -8,7 +8,7 @@
   <meta property="og:title" content="Gabriel.ai · Psychologie avancée : le marché caché, les peurs et les aspirations de votre audience">
   <meta property="og:description" content="Une IA spécialisée dans l'analyse du comportement humain à partir de signaux observables. Puis stratégie et contenu.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="{{ static_v('images/psychologue-agent.jpeg') }}">
+  <meta property="og:image" content="{{ static_v('images/personas/p11.jpeg') }}">
   <meta name="theme-color" content="#131313">
   <link rel="icon" type="image/png" href="{{ static_v('brand/gabriel-mark-gold.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -186,7 +186,7 @@
     /* Portrait + capacités */
     .split .wrap { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 120px); padding-top: 110px; padding-bottom: 110px; align-items: center; }
     .portrait { position: relative; aspect-ratio: 1 / 1; overflow: hidden; background: #111; }
-    .portrait img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; filter: grayscale(1) contrast(1.05); }
+    .portrait img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
     .portrait::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,0)); }
     .portrait figcaption { position: absolute; left: 48px; right: 48px; bottom: 48px; z-index: 1; color: #fff; }
     .portrait figcaption .mono { color: rgba(255,255,255,.72); }
@@ -218,7 +218,7 @@
     .agent ul { margin: 18px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
     .agent li { padding: 11px 0; border-bottom: 1px solid var(--line); color: var(--body); font-size: 15px; }
     .agent:last-child { border-right: 0; }
-    .agent img { width: 72px; height: 72px; object-fit: cover; filter: grayscale(1); }
+    .agent img { width: 72px; height: 72px; object-fit: cover; }
     .agent strong { display: block; margin: 10px 0 10px; font: 500 22px/1.25 var(--display); }
     .agent p { margin: 0; color: var(--soft); line-height: 1.65; }
 
@@ -375,7 +375,7 @@
     .ext-intro { border: 0; padding: 40px 0 72px; }
     .agent { border: 0; border-radius: 28px; background: var(--band); padding: 48px 40px 52px; }
     .agent.is-main { background: var(--band); }
-    .agent img { border-radius: 50%; filter: grayscale(.6); }
+    .agent img { border-radius: 50%; }
     .agent li { border-bottom-color: var(--line); }
     .limits { border: 0; background: transparent; }
     .limits .wrap { padding-top: 140px; padding-bottom: 140px; }
@@ -504,7 +504,7 @@
   <section class="split" id="analyses" aria-labelledby="analyses-title">
     <div class="wrap">
       <figure class="portrait" data-reveal>
-        <img src="{{ static_v('images/psychologue-agent.jpeg') }}" alt="Portrait en noir et blanc symbolisant le Psychologue de Gabriel" loading="lazy">
+        <img src="{{ static_v('images/personas/p11.jpeg') }}" alt="Portrait du Psychologue de Gabriel" loading="lazy">
         <figcaption><span class="mono">Signaux observables</span><p>La machine repère les récurrences. Vous gardez l'interprétation.</p></figcaption>
       </figure>
       <div>
@@ -563,7 +563,7 @@
         <p>Chaque agent a un métier. Ils partagent le même contexte : ce que le Psychologue comprend nourrit la stratégie et les contenus du Créateur. Chacun peut aussi être utilisé seul.</p>
       </div>
       <article class="agent is-main" data-reveal>
-        <img src="{{ static_v('images/psychologue-agent.jpeg') }}" alt="" loading="lazy">
+        <img src="{{ static_v('images/personas/p11.jpeg') }}" alt="" loading="lazy">
         <div>
           <span class="mono">Comprendre</span><span class="agent-badge">Agent principal</span>
           <strong>Le Psychologue</strong>

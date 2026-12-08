@@ -1,0 +1,199 @@
+.gv2-shell .gv2-agent-capsule-chevron { display: none; }
+/* Agents en cercles sur ordinateur, comme la version mobile (/m) : une capsule de visages ronds
+   qui se chevauchent, et la liste des agents au clic. Les onglets carrés des trois agents restent
+   dans le code (navigation au clavier, tests) mais ne s'affichent plus au-dessus de 640px. */
+@media (min-width: 641px) {
+  .gv2-shell .gv2-workspace-header { position: relative; }
+  /* Au milieu de la barre : l'espace de travail à gauche, les agents au centre, les sections à droite. */
+  .gv2-shell .gv2-agent-nav { display: block; position: absolute; top: 18px; left: 50%; z-index: 30; transform: translateX(-50%); }
+  /* Conversation, Activité et Mémoire retirés de la barre (demande du 2026-12-07) : la barre ne garde que les agents. */
+  .gv2-shell .gv2-tabs { visibility: hidden; }
+  /* Le sélecteur d'espace (« Nouvelle analyse ⌄ ») retiré aussi : les espaces restent dans le menu de gauche. */
+  .gv2-shell .gv2-workspace-heading { visibility: hidden; }
+  .gv2-shell .gv2-agent-capsule {
+    display: flex; align-items: center; height: 42px; padding: 0 5px; border: 1px solid rgba(19,18,17,.06); border-radius: 999px; cursor: pointer;
+    background: #fff; box-shadow: 0 6px 18px rgba(40,34,24,.08), 0 1px 2px rgba(40,34,24,.06);
+    transition: box-shadow .2s ease, transform .2s ease;
+  }
+  .gv2-shell .gv2-agent-capsule:hover { box-shadow: 0 10px 24px rgba(40,34,24,.12), 0 1px 3px rgba(40,34,24,.08); }
+  .gv2-shell .gv2-agent-capsule:focus-visible { outline: 2px solid #131211; outline-offset: 2px; }
+  .gv2-shell .gv2-agent-capsule img {
+    width: 34px; height: 34px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #fff;
+    transition: box-shadow .25s;
+  }
+  .gv2-shell .gv2-agent-capsule img + img { margin-left: 10px; }
+  .gv2-shell .gv2-agent-capsule img.is-on { position: relative; z-index: 1; opacity: 1; filter: none; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #131211; }
+
+  .gv2-shell .gv2-agent-nav .gv2-agent-list {
+    position: absolute; top: calc(100% + 8px); left: 50%; display: grid; gap: 2px; width: 240px; padding: 6px; transform: translateX(-50%);
+    border: 1px solid rgba(19,18,17,.06); border-radius: 18px; background: #fff; box-shadow: 0 16px 40px -14px rgba(40,34,24,.28);
+  }
+  .gv2-shell .gv2-agent-nav .gv2-agent-list button {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 12px;
+    background: none; color: #6f6a63; font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+  }
+  .gv2-shell .gv2-agent-nav .gv2-agent-list button:hover { background: #f4f2ee; color: #131211; }
+  .gv2-shell .gv2-agent-nav .gv2-agent-list button.is-on { color: #131211; }
+  .gv2-shell .gv2-agent-nav .gv2-agent-list img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+  .gv2-shell .gv2-agent-nav .gv2-agent-list b { flex: 1; font-weight: 500; }
+  .gv2-shell .gv2-agent-nav .gv2-agent-list-text { display: grid; flex: 1; gap: 1px; min-width: 0; }
+  .gv2-shell .gv2-agent-nav .gv2-agent-list-text small { color: #8e8e93; font-size: 11.5px; }
+
+  /* Les onglets carrés des agents et les filets qui les séparaient laissent la place à la capsule. */
+  .gv2-shell .gv2-tabs button[title="Psychologue"],
+  .gv2-shell .gv2-tabs button[title="Stratège"],
+  .gv2-shell .gv2-tabs button[title="Créateur"],
+  .gv2-shell .gv2-tabs .gv2-tabs-divider { display: none; }
+
+  .gv2-shell.gv2-theme-dark .gv2-agent-capsule { border-color: rgba(255,255,255,.08); background: #1d1d1d; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .gv2-shell.gv2-theme-dark .gv2-agent-capsule img { box-shadow: 0 0 0 2px #1d1d1d; }
+  .gv2-shell.gv2-theme-dark .gv2-agent-capsule img.is-on { box-shadow: 0 0 0 2px #1d1d1d, 0 0 0 3.5px #f2f3f3; }
+  .gv2-shell.gv2-theme-dark .gv2-agent-nav .gv2-agent-list { border-color: rgba(255,255,255,.08); background: #1d1d1d; }
+  .gv2-shell.gv2-theme-dark .gv2-agent-nav .gv2-agent-list button { color: #a7a9ab; }
+  .gv2-shell.gv2-theme-dark .gv2-agent-nav .gv2-agent-list button:hover { background: #292b2d; color: #fff; }
+  .gv2-shell.gv2-theme-dark .gv2-agent-nav .gv2-agent-list button.is-on { color: #fff; }
+}
+
+/* Accueil du Psychologue en mode sombre : la photo de fond remplit toute la colonne, sous la barre
+   du haut comprise, avec un voile régulier (plus de bande noire en haut ni de fondu noir en bas). */
+@media (min-width: 641px) {
+  .gv2-shell.gv2-theme-dark .gv2-main-column:has(.mo-root) {
+    background:
+      linear-gradient(180deg, rgba(9,10,11,.5) 0%, rgba(9,10,11,.58) 100%),
+      url('/static/images/psychologue-fond.jpg?v=2') 50% 22% / cover no-repeat,
+      #0f1011;
+  }
+  .gv2-shell.gv2-theme-dark .gv2-main-column:has(.mo-root) .gv2-workspace-header,
+  .gv2-shell.gv2-theme-dark .gv2-psy-view:has(.mo-root),
+  .gv2-shell.gv2-theme-dark .gv2-psy-view .mo-root { background: transparent; }
+  .gv2-shell.gv2-theme-dark .gv2-main-column:has(.mo-root) .gv2-workspace-header { -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; }
+}
+
+/* Menu de gauche organisé : Accueil, puis l'historique de chaque agent (Analyses, Stratégies, Scripts,
+   Cross Analyses), puis Agents — des lignes écrites, plus de rangée d'icônes muettes. */
+.gv2-shell .gv2-nav-menu { display: grid; gap: 2px; margin: 4px 0 14px; }
+.gv2-shell .gv2-nav-menu button {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 36px;
+  padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: #6f6a63; font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+}
+.gv2-shell .gv2-nav-menu button small { color: #a39d94; font-size: 11px; }
+.gv2-shell .gv2-nav-menu button:hover { background: rgba(19,18,17,.05); color: #131211; }
+.gv2-shell .gv2-nav-menu button.is-active { background: rgba(19,18,17,.07); color: #131211; font-weight: 500; }
+.gv2-shell .gv2-nav-menu-label { margin: 10px 10px 4px; color: #a39d94; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+.gv2-shell .gv2-nav-menu-sep { height: 1px; margin: 8px 10px; background: rgba(19,18,17,.08); }
+.gv2-shell.gv2-theme-dark .gv2-nav-menu button { color: #a7a9ab; }
+.gv2-shell.gv2-theme-dark .gv2-nav-menu button:hover { background: rgba(255,255,255,.06); color: #fff; }
+.gv2-shell.gv2-theme-dark .gv2-nav-menu button.is-active { background: rgba(255,255,255,.09); color: #fff; }
+.gv2-shell.gv2-theme-dark .gv2-nav-menu-sep { background: rgba(255,255,255,.08); }
+
+/* Scripts du Créateur : une ligne qui se déplie pour lire et copier le texte. */
+.gv2-shell .gv2-script-row > summary { list-style: none; cursor: pointer; }
+.gv2-shell .gv2-script-row > summary::-webkit-details-marker { display: none; }
+.gv2-shell .gv2-script-preview { display: block; margin-top: 3px; color: #8a847b; font-size: 11px; line-height: 1.4; }
+.gv2-shell .gv2-script-body { padding: 4px 10px 12px; }
+.gv2-shell .gv2-script-body p { max-height: 260px; overflow-y: auto; white-space: pre-wrap; font-size: 12px; line-height: 1.55; }
+.gv2-shell .gv2-script-body button { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px 10px; border: 1px solid rgba(19,18,17,.12); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.gv2-shell .gv2-script-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Le panneau compte maintenant quatre rangées : titre, menu, recherche, liste (la liste défile). */
+.gv2-shell .gv2-nav-detail { grid-template-rows: auto auto auto minmax(0, 1fr); }
+.gv2-shell .gv2-nav-detail:not(:has(.gv2-nav-menu)) { grid-template-rows: auto auto minmax(0, 1fr); }
+
+/* Créateur — cartes « Analyse du Psychologue » / « Stratégie » : plus de champagne (doré), on reste en noir/blanc. */
+.gv2-shell .gv2-creator-sources .gv2-creator-source.is-on { border-color: #131211; }
+.gv2-shell .gv2-creator-sources .gv2-creator-source.is-on i { background: #131211; }
+.gv2-shell.gv2-theme-dark .gv2-creator-sources .gv2-creator-source.is-on { border-color: #e4e4e4; }
+.gv2-shell.gv2-theme-dark .gv2-creator-sources .gv2-creator-source.is-on i { background: #e4e4e4; }
+.gv2-shell.gv2-theme-dark .gv2-creator-sources .gv2-creator-source.is-on i::after { background: #131211; }
+
+/* Menu ordinateur : barre fine de 5 pastilles rondes (active en noir), le panneau s'ouvre à côté.
+   :is(…, #gv2-forcer) donne le poids d'un id : ces règles passent devant les nombreuses couches
+   historiques du menu replié dans styles.css, sans toucher à ce fichier. */
+@media (min-width: 981px) {
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) { grid-template-columns: calc(60px + var(--gv2-left-width)) minmax(0, 1fr) var(--gv2-right-width); }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar { position: relative; inset: auto; width: auto; display: flex; overflow: hidden; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-rail {
+    position: static; top: auto; left: auto; transform: none; display: flex; flex: 0 0 60px; width: 60px; height: auto; min-height: 0;
+    margin: 0; padding: 64px 0 16px; justify-content: flex-start; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none;
+  }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-rail-brand, main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-rail-bottom, main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-sidebar-toggle { display: none; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-rail-items { display: grid; width: 100%; gap: 12px; margin: 0; justify-items: center; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-rail-button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: #efeff0; color: #8e8e93; box-shadow: none; transform: none; transition: background-color .2s ease, color .2s ease; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-rail-button:hover { background: #e4e4e6; color: #131211; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-rail-button.is-active { background: #131211; color: #fff; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-rail-button::after, main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-rail-button::before { display: none; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-nav-detail { border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.72); }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer).is-left-collapsed .gv2-workspace-heading { padding-left: 0; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer).gv2-theme-dark .gv2-sidebar .gv2-rail-button { background: #1f1f21; color: #8e8e93; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer).gv2-theme-dark .gv2-sidebar .gv2-rail-button:hover { background: #2a2a2d; color: #fff; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer).gv2-theme-dark .gv2-sidebar .gv2-rail-button.is-active { background: #f2f2f2; color: #131211; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer).gv2-theme-dark .gv2-sidebar .gv2-nav-detail { border-color: #2a2a2a; background: #161616; }
+}
+
+/* En-tête, à droite : seulement le compte et les crédits, en pastilles grises rondes (maquette validée). */
+@media (min-width: 641px) {
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-actions { gap: 10px; padding-right: 18px; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-actions .gv2-theme-toggle,
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-actions .gv2-context-toggle,
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-actions .gv2-mobile-new { display: none; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-account-menu-wrap { display: flex; align-items: center; gap: 10px; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-credit {
+    display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 15px; border: 0; border-radius: 999px;
+    background: #efeff0; color: #131211; font-size: 13px; box-shadow: none;
+  }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-credit strong { font-weight: 600; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-credit span { color: #8e8e93; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-avatar {
+    display: grid; width: 40px; height: 40px; place-items: center; border: 0; border-radius: 50%;
+    background: #efeff0; color: #131211; font-size: 12px; font-weight: 650; box-shadow: none;
+  }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-credit:hover, main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-avatar:hover { background: #e4e4e6; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-header-credit,
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-header-avatar { background: #1f1f21; color: #f2f2f2; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-header-credit span { color: #8e8e93; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-header-credit:hover,
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-header-avatar:hover { background: #2a2a2d; }
+}
+
+/* Bas de la barre : thème + contact. Crédits : le nombre seul, le détail en bulle au survol. */
+@media (min-width: 981px) {
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-rail-foot { display: grid; width: 100%; gap: 12px; margin-top: auto; justify-items: center; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-rail-foot .gv2-rail-button { text-decoration: none; }
+}
+@media (min-width: 641px) {
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-credit { position: relative; min-width: 40px; justify-content: center; padding: 0 12px; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-credit svg,
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-credit span { display: none; }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-credit::after {
+    content: attr(data-tip); position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; padding: 6px 10px; border-radius: 8px;
+    background: #131211; color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none;
+    opacity: 0; transform: translateY(-3px); transition: opacity .15s ease, transform .15s ease;
+  }
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-credit:hover::after,
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-header-credit:focus-visible::after { opacity: 1; transform: none; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-header-credit::after { background: #f2f2f2; color: #131211; }
+}
+
+/* Mode noir : la « version verte » des agents (maquette validée) — capsule noire, anneau menthe, liste aux agents verts. */
+@media (min-width: 641px) {
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-capsule { height: 46px; padding: 0 12px 0 6px; border: 0; background: #0d0f0e; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-capsule img { opacity: 1; filter: none; box-shadow: 0 0 0 2px #0d0f0e; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-capsule img + img { margin-left: -4px; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-capsule img.is-on { margin-right: 4px; box-shadow: 0 0 0 2px #0d0f0e, 0 0 0 4px #6fdc9f; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-capsule img.is-on + img { margin-left: 2px; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-capsule-chevron { display: block; margin-left: 10px; color: #6fdc9f; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-nav .gv2-agent-list { width: 300px; gap: 6px; padding: 10px; border: 0; border-radius: 26px; background: #0d0f0e; box-shadow: 0 20px 50px -16px rgba(0,0,0,.7); }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-nav .gv2-agent-list button { gap: 14px; min-height: 64px; padding: 8px 12px 8px 8px; border-radius: 999px; color: #8e8e93; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-nav .gv2-agent-list img { width: 46px; height: 46px; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-nav .gv2-agent-list b { font-size: 15px; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-nav .gv2-agent-list-text small { color: #6b6d70; font-size: 12.5px; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-nav .gv2-agent-list button:hover,
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-nav .gv2-agent-list button.is-on { background: #17231c; color: #6fdc9f; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-nav .gv2-agent-list button:hover small,
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-nav .gv2-agent-list button.is-on small { color: #b9bcbf; }
+  main.gv2-shell.gv2-theme-dark:is(.gv2-shell, #gv2-forcer) .gv2-agent-nav .gv2-agent-list svg { color: #6fdc9f; }
+}
+
+/* Menu : une seule colonne de boutons flottants, sans coupure — le thème et le contact suivent directement Réglages. */
+@media (min-width: 981px) {
+  main.gv2-shell:is(.gv2-shell, #gv2-forcer) .gv2-sidebar .gv2-rail-foot { margin-top: 12px; }
+}

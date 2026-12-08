@@ -832,7 +832,6 @@
       height: 100%;
       object-fit: cover;
       object-position: center top;
-      filter: grayscale(1) contrast(1.06);
     }
     .lpersona-agent-photo::after {
       content: '';
@@ -1811,7 +1810,7 @@
     .lpcard-p8  { background-image: url("{{ url_for('static', filename='images/personas/p8.jpeg') }}"); background-position: center top; }
     .lpcard-p9  { background-image: url("{{ url_for('static', filename='images/personas/p9.jpeg') }}"); background-position: center top; }
     .lpcard-p10 { background-image: url("{{ url_for('static', filename='images/personas/p10.jpeg') }}"); }
-    .lpcard-p11 { background-image: url("{{ url_for('static', filename='images/personas/p11.jpeg') }}"); }
+    .lpcard-p11 { background-image: url("{{ url_for('static', filename='images/portraits/portrait-09-scepticisme.webp') }}"); background-position: center top; }
     .lpcard-p12 { background-image: url("{{ url_for('static', filename='images/personas/p12.jpeg') }}"); }
     .lpcard-p13 { background-image: url("{{ url_for('static', filename='images/personas/p13.jpeg') }}"); }
     .lpcard-p14 { background-image: url("{{ url_for('static', filename='images/personas/p14.jpeg') }}"); }
@@ -2612,7 +2611,7 @@
 
         <div class="lpersona-text lreveal">
           <div class="lpersona-agent-photo">
-            <img src="{{ url_for('static', filename='images/psychologue-agent.jpeg') }}" alt="Portrait du Psychologue" width="480" height="640" loading="lazy" decoding="async">
+            <img src="{{ url_for('static', filename='images/personas/p11.jpeg') }}" alt="Portrait du Psychologue" width="560" height="780" loading="lazy" decoding="async">
             <div class="lpersona-agent-name">Le Psychologue</div>
           </div>
           <span class="lsec-label">Agent 01 · Psychologie</span>

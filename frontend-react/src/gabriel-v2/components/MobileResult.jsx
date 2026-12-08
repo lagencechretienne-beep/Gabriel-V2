@@ -10,7 +10,7 @@ const clip = (value, max) => { const t = clean(value); return t.length > max ? `
 const firstWord = value => (clean(value).match(/^[A-Za-zÀ-ÿ'’-]+/) || [''])[0];
 const asList = value => (Array.isArray(value) ? value : value ? [value] : []).map(clean).filter(Boolean);
 const num = value => { const n = parseFloat(String(value ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
-const ACCENTS = { authenticite: 'Authenticité', resonance: 'Résonance', coherence: 'Cohérence' };
+const ACCENTS = { authenticite: 'Authenticité', opportunite: 'Opportunité', coherence: 'Cohérence' };
 const label = key => { if (ACCENTS[String(key)]) return ACCENTS[String(key)]; const t = clean(key).replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 /* Même graine que la fiche détaillée : un persona garde le même visage. */
@@ -138,7 +138,8 @@ export default function MobileResult({ data, partial, onDetail, onReset, onGoToS
   const fears = asList(psy.peurs_implicites).slice(0, 4);
   const wishes = asList(asp.ambitions).concat(asList(psy.desirs_caches)).slice(0, 4);
   const KPI_COLORS = {};
-  const kpiList = ['alignement', 'authenticite', 'resonance', 'engagement'].map(k => [k, kpis[k]]).filter(([, v]) => v && num(v.score) != null).slice(0, 4);
+  // Problème 32 : « resonance » n'existe pas côté serveur ; les clés réelles sont celles de calculate_math_kpis.
+  const kpiList = ['alignement', 'authenticite', 'polarisation', 'engagement'].map(k => [k, kpis[k]]).filter(([, v]) => v && num(v.score) != null).slice(0, 4);
 
   const [sheet, setSheet] = useState(null);
   const [allComments, setAllComments] = useState(false);
@@ -209,11 +210,11 @@ export default function MobileResult({ data, partial, onDetail, onReset, onGoToS
           const pc = GREEN;
           return <button type="button" className="gv2-mr-persona" key={i} onClick={() => setSheet(p)} style={{ '--c': pc }}>
             <div className="gv2-mr-persona-top"><Portrait nom={p.nom} index={i} genre={g.f > g.h ? 'femme' : 'homme'} />
-              <div><strong>{clip(p.nom, 38)}</strong><span>{[p.age ? `${p.age} ans` : '', clip(String(p.métier || p.metier || '').split(/[(,]| ou /)[0], 34)].filter(Boolean).join(' · ')}</span></div>
+              <div><strong>{clip(p.nom, 38)}</strong><span>{[p.age ? `${p.age} ans` : '', clip(String(p.metier || p['métier'] || '').split(/[(,]| ou /)[0], 34)].filter(Boolean).join(' · ')}</span></div>
             </div>
             <div className="gv2-mr-persona-chips">
-              {p.poids != null && <em><b>{clean(p.poids).replace(/\s*%?$/, ' %')}</b> de l’audience</em>}
-              {firstWord(p['emotion_dominante_mesurée']) && <em>{firstWord(p['emotion_dominante_mesurée'])}</em>}
+              {p.poids != null && <em><b>{clean(p.poids).replace(/(\d)\s*%?$/, '$1 %')}</b> de l’audience</em>}
+              {firstWord(p.emotion_dominante_mesuree) && <em>{firstWord(p.emotion_dominante_mesuree)}</em>}
             </div>
             {asList(p.peurs)[0] && <p><small>Peur</small>{clip(asList(p.peurs)[0], 86)}</p>}
             {asList(p.desirs)[0] && <p><small>Désir</small>{clip(asList(p.desirs)[0], 86)}</p>}
@@ -241,7 +242,7 @@ export default function MobileResult({ data, partial, onDetail, onReset, onGoToS
       <div className="gv2-mr-sheet" onClick={event => event.stopPropagation()}>
         <i className="gv2-mr-grab" />
         <h3>{clean(sheet.nom)}</h3>
-        <p className="gv2-mr-sheet-sub">{[sheet.age ? `${sheet.age} ans` : '', clip(String(sheet.métier || '').split(/[(,]/)[0], 60), clean(sheet.genre) && clip(String(sheet.genre).replace(/\(.*\)/, ''), 20)].filter(Boolean).join(' · ')}</p>
+        <p className="gv2-mr-sheet-sub">{[sheet.age ? `${sheet.age} ans` : '', clip(String(sheet.metier || sheet['métier'] || '').split(/[(,]/)[0], 60), clean(sheet.genre) && clip(String(sheet.genre).replace(/\(.*\)/, ''), 20)].filter(Boolean).join(' · ')}</p>
         {[['Peurs', sheet.peurs], ['Désirs', sheet.desirs], ['Frustrations', sheet.frustrations], ['Ce qui le ferait acheter', sheet.ce_qui_le_ferait_acheter], ['Ce qui le ferait fuir', sheet.ce_qui_le_ferait_fuir]]
           .map(([name, list]) => asList(list).length > 0 && <div key={name} className="gv2-mr-sheet-blk"><h4>{name}</h4><ul>{asList(list).slice(0, 3).map(t => <li key={t}>{clip(t, 150)}</li>)}</ul></div>)}
         {clean(sheet.objection_principale) && <div className="gv2-mr-sheet-blk"><h4>Objection principale</h4><p>{clip(sheet.objection_principale, 200)}</p></div>}

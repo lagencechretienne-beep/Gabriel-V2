@@ -95,7 +95,7 @@ describe('Suivi d’une analyse', () => {
     await user.type(screen.getByPlaceholderText(/Collez vos commentaires ici/), 'un\ndeux\ntrois');
     await user.click(screen.getByRole('button', { name: /Lancer l'analyse/ }));
 
-    await vi.advanceTimersByTimeAsync(3500);
+    await vi.advanceTimersByTimeAsync(15000);
     await waitFor(() => {
       expect(screen.getByText(/Le fournisseur est indisponible/)).toBeInTheDocument();
     });
@@ -114,7 +114,7 @@ describe('Suivi d’une analyse', () => {
     await user.type(screen.getByPlaceholderText(/Collez vos commentaires ici/), 'un\ndeux\ntrois');
     await user.click(screen.getByRole('button', { name: /Lancer l'analyse/ }));
 
-    await vi.advanceTimersByTimeAsync(3500);
+    await vi.advanceTimersByTimeAsync(15000);
     await waitFor(() => {
       expect(screen.getByText(/interrompue par un redémarrage/)).toBeInTheDocument();
     });

@@ -33,19 +33,34 @@ describe('Menu latéral', () => {
 
   it('présente les agents dans la hiérarchie des onglets', async () => {
     const user = userEvent.setup();
-    afficher();
-    const rail = screen.getByRole('navigation', { name: 'Navigation globale' });
-    await user.click(within(rail).getByRole('button', { name: 'Agents' }));
+    // Les agents ont quitté la barre (ils sont dans la capsule du haut) ; le panneau reste joignable par lien.
+    afficher({ initialSection: 'team' });
     const libelles = screen.getAllByText(/PORTE D’ENTRÉE|PROLONGEMENTS/).map(n => n.textContent);
     expect(libelles).toEqual(['PORTE D’ENTRÉE', 'PROLONGEMENTS']);
     const noms = [...document.querySelectorAll('.gv2-agent-nav-row strong')].map(n => n.textContent);
     expect(noms).toEqual(['Psychologue', 'Stratège', 'Créateur']);
   });
 
-  it('ouvre les espaces quand un ancien lien demande la section retirée', () => {
+  it('ouvre l’historique des analyses quand un ancien lien demande une section retirée', () => {
     afficher({ initialSection: 'activity' });
-    expect(screen.getByRole('heading', { name: 'Espaces' })).toBeInTheDocument();
-    expect(screen.getByText('VOS ESPACES')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Analyses' })).toBeInTheDocument();
+  });
+
+  it('présente 5 pastilles, et l’historique de chaque agent dans le panneau Historique', () => {
+    afficher();
+    const rail = screen.getByRole('navigation', { name: 'Navigation globale' });
+    expect([...rail.querySelectorAll('.gv2-rail-items button')].map(b => b.getAttribute('aria-label')))
+      .toEqual(['Accueil', 'Historique', 'Scripts', 'Conversation', 'Réglages']);
+    const menu = screen.getByRole('navigation', { name: 'Sections du menu' });
+    expect([...menu.querySelectorAll('button span')].map(n => n.textContent))
+      .toEqual(['Analyses', 'Stratégies', 'Scripts', 'Cross Analyses']);
+  });
+
+  it('ouvre la Conversation depuis sa pastille', async () => {
+    const user = userEvent.setup();
+    const { onSelectAgent } = afficher();
+    await user.click(within(screen.getByRole('navigation', { name: 'Navigation globale' })).getByRole('button', { name: 'Conversation' }));
+    expect(onSelectAgent).toHaveBeenCalledWith('conversation');
   });
 });
 
@@ -76,7 +91,8 @@ describe('Menu : architecture multi-agents', () => {
     await user.click(within(rail).getByRole('button', { name: 'Accueil' }));
     const noms = [...document.querySelectorAll('.gv2-agent-nav-row strong')].map(n => n.textContent);
     expect(noms).toEqual(['PsychologuePrincipal', 'Stratège', 'Créateur']);
-    await user.click(screen.getByRole('button', { name: /Stratège/ }));
+    // « Stratégies · Stratège » du menu porte aussi ce nom : on vise la ligne de l'agent.
+    await user.click([...document.querySelectorAll('.gv2-agent-nav-row')].find(row => row.textContent.includes('Stratège')));
     expect(onSelectAgent).toHaveBeenCalledWith('stratege');
   });
 
@@ -84,8 +100,7 @@ describe('Menu : architecture multi-agents', () => {
     const user = userEvent.setup();
     const onOpenAnalysis = vi.fn();
     afficher({ onOpenAnalysis });
-    const rail = screen.getByRole('navigation', { name: 'Navigation globale' });
-    await user.click(within(rail).getByRole('button', { name: 'Analyses' }));
+    await user.click(within(screen.getByRole('navigation', { name: 'Sections du menu' })).getByRole('button', { name: /^Analyses/ }));
     await user.type(screen.getByRole('textbox', { name: 'Rechercher une analyse' }), 'avis');
     expect(screen.queryByText('Lancement produit')).toBeNull();
     await user.click(await screen.findByRole('button', { name: /Avis clients/ }));
@@ -107,8 +122,7 @@ describe('Menu : Cross Analyses', () => {
     const user = userEvent.setup();
     const onOpenCross = vi.fn();
     afficher({ onOpenCross });
-    const rail = screen.getByRole('navigation', { name: 'Navigation globale' });
-    await user.click(within(rail).getByRole('button', { name: 'Cross Analyses' }));
+    await user.click(within(screen.getByRole('navigation', { name: 'Sections du menu' })).getByRole('button', { name: /Cross Analyses/ }));
     await user.click(await screen.findByRole('button', { name: /IA locale × IA pour débutants/ }));
     expect(onOpenCross).toHaveBeenCalledWith('c-1');
     expect(screen.getByRole('button', { name: /Vidéo en cours/ })).toBeDisabled();

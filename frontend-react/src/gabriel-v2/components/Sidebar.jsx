@@ -8,24 +8,38 @@ import { fetchV2, isLoginResponse, readApiPayload } from '../api-client.js';
 /* Le rail range ce que l'on possède (espaces, sources, agents, stratégies).
    Là où l'on travaille — Psychologue, le Stratège, Créateur, Conversation,
    Activité, Mémoire — reste dans les onglets du haut : aucun doublon. */
-const railItems = [
+/* Menu organisé (2026-12-07) : l'accueil, puis l'historique de chaque agent — analyses (Psychologue),
+   stratégies (Stratège), scripts (Créateur) — puis les comparaisons et les agents. Les anciennes
+   sections Espaces et Bibliothèque restent joignables par lien (?section=) mais ne sont plus au menu. */
+// shortcut: adresse de contact encore à fournir — tant qu'elle est vide, le mail s'ouvre sans destinataire.
+const CONTACT_EMAIL = '';
+
+// Barre d'icônes rondes (ordinateur) : 5 entrées. « Historique » ouvre le panneau des historiques par agent.
+const pastilles = [
   { id: 'home', icon: 'home', label: 'Accueil' },
-  { id: 'analyses', icon: 'activity', label: 'Analyses' },
-  { id: 'cross', icon: 'split', label: 'Cross Analyses' },
-  { id: 'strategies', icon: 'archive', label: 'Stratégies' },
-  { id: 'workspaces', icon: 'grid', label: 'Espaces de travail' },
-  { id: 'library', icon: 'library', label: 'Bibliothèque' },
-  { id: 'team', icon: 'team', label: 'Agents' },
+  { id: 'historique', icon: 'folder', label: 'Historique' },
+  { id: 'scripts', icon: 'file', label: 'Scripts' },
+  { id: 'conversation', icon: 'message', label: 'Conversation' },
+  { id: 'settings', icon: 'settings', label: 'Réglages' },
 ];
+// Sous-menu du panneau « Historique » : un historique par agent.
+const railItems = [
+  { id: 'analyses', icon: 'activity', label: 'Analyses', hint: 'Psychologue' },
+  { id: 'strategies', icon: 'briefcase', label: 'Stratégies', hint: 'Stratège' },
+  { id: 'scripts', icon: 'file', label: 'Scripts', hint: 'Créateur' },
+  { id: 'cross', icon: 'split', label: 'Cross Analyses', hint: 'Comparaisons' },
+];
+const HISTORIQUE = railItems.map(item => item.id);
 
 const sectionCopy = {
   home: { eyebrow: 'Gabriel.ai · Système multi-agents', title: 'Accueil', search: 'Rechercher dans Gabriel' },
-  analyses: { eyebrow: 'Le Psychologue', title: 'Analyses', search: 'Rechercher une analyse' },
-  cross: { eyebrow: 'Le Psychologue', title: 'Cross Analyses', search: 'Rechercher une comparaison' },
+  analyses: { eyebrow: 'Historique · Psychologue', title: 'Analyses', search: 'Rechercher une analyse' },
+  scripts: { eyebrow: 'Historique · Créateur', title: 'Scripts', search: 'Rechercher un script' },
+  cross: { eyebrow: 'Historique · Comparaisons', title: 'Cross Analyses', search: 'Rechercher une comparaison' },
   workspaces: { eyebrow: 'Organisation', title: 'Espaces', search: 'Rechercher un espace' },
   library: { eyebrow: 'Contexte', title: 'Bibliothèque', search: 'Rechercher une source' },
   team: { eyebrow: 'Spécialistes', title: 'Agents', search: 'Rechercher un agent' },
-  strategies: { eyebrow: 'Décisions', title: 'Stratégies', search: 'Rechercher une stratégie' },
+  strategies: { eyebrow: 'Historique · Stratège', title: 'Stratégies', search: 'Rechercher une stratégie' },
   settings: { eyebrow: 'Préférences', title: 'Paramètres', search: 'Rechercher un réglage' },
 };
 
@@ -136,6 +150,45 @@ function AnalysesPanel({ query, onOpenAnalysis, onStartAnalysis }) {
     <p className="gv2-nav-section-label">VOS ANALYSES</p>
     {filtres.length ? <AnalysisList items={filtres} onOpen={onOpenAnalysis} />
       : <p className="gv2-nav-empty">{items.length ? 'Aucune analyse ne correspond à cette recherche.' : 'Vos analyses apparaîtront ici après votre première lecture d’audience.'}</p>}
+  </div>;
+}
+
+/* Scripts sauvegardés depuis le Créateur (bouton « Sauvegarder ») : on les relit, on les copie ou on les rouvre dans le Créateur. */
+const FORMATS_CREATEUR = { script: 'Script', youtube: 'Script YouTube', tiktok: 'TikTok / Reels', linkedin: 'Post LinkedIn', post: 'Thread', email: 'Séquence email', sales_page: 'Page de vente' };
+function ScriptsPanel({ query, onStartCreator, onOpenScript }) {
+  const [items, setItems] = useState(null);
+  const [copie, setCopie] = useState('');
+  useEffect(() => {
+    let vivant = true;
+    const requete = fetchV2('/api/v2/agents/createur/history');
+    if (!requete || typeof requete.then !== 'function') return undefined;
+    requete.then(async response => {
+      if (!response || isLoginResponse(response)) return;
+      const payload = response.ok ? JSON.parse(await response.text()) : {};
+      if (vivant) setItems(Array.isArray(payload?.items) ? payload.items : []);
+    }).catch(() => { if (vivant) setItems([]); });
+    return () => { vivant = false; };
+  }, []);
+  const q = query.toLocaleLowerCase('fr');
+  const liste = (items || []).filter(item => `${FORMATS_CREATEUR[item.content_type] || item.content_type || ''} ${item.channel || ''} ${item.full_text || ''}`.toLocaleLowerCase('fr').includes(q));
+  async function copier(item, cle) {
+    try { await navigator.clipboard.writeText(item.full_text || ''); setCopie(cle); setTimeout(() => setCopie(''), 1600); } catch (_) { /* presse-papiers refusé : le texte reste lisible */ }
+  }
+  return <div className="gv2-nav-content">
+    <button type="button" className="gv2-nav-primary-action" onClick={onStartCreator}><Icon name="plus" size={16} /><span>Nouveau script</span></button>
+    <p className="gv2-nav-section-label">VOS SCRIPTS</p>
+    {items === null ? <p className="gv2-nav-empty">Chargement…</p>
+      : liste.length ? <div className="gv2-analysis-list">{liste.map((item, i) => {
+        const cle = item.export_id || item.id || `${item.created_at}-${i}`;
+        const texte = String(item.full_text || '').trim();
+        return <details key={cle} className="gv2-script-row">
+          <summary className="gv2-analysis-row"><strong>{FORMATS_CREATEUR[item.content_type] || item.content_type || 'Contenu'}</strong>
+            <small>{[item.channel, item.tone, dateCourte(item.created_at)].filter(Boolean).join(' · ')}</small>
+            {texte && <span className="gv2-script-preview">{texte.slice(0, 110)}{texte.length > 110 ? '…' : ''}</span>}</summary>
+          {texte && <div className="gv2-script-body"><p>{texte}</p><div className="gv2-script-actions">{onOpenScript && <button type="button" onClick={() => onOpenScript(item)}><Icon name="sparkle" size={14} />Rouvrir dans le Créateur</button>}<button type="button" onClick={() => copier(item, cle)}><Icon name="copy" size={14} />{copie === cle ? 'Copié' : 'Copier'}</button></div></div>}
+        </details>;
+      })}</div>
+      : <p className="gv2-nav-empty">{items.length ? 'Aucun script ne correspond à cette recherche.' : 'Les scripts que vous sauvegardez dans le Créateur apparaîtront ici.'}</p>}
   </div>;
 }
 
@@ -539,22 +592,34 @@ function SettingsPanel({ user, workspaces, darkMode, onToggleDarkMode, onStartGu
   </div>;
 }
 
-export function Sidebar({ workspaces, activeWorkspaceId, activeWorkspace, activeTab, mission, onSelectWorkspace, onCreateWorkspace, onDeleteWorkspace, deletingWorkspaceId, onSelectConversation, onStartNewConversation, onStartAnalysis, onOpenAnalysis, onOpenCross, onStartCross, onSelectAgent, user, collapsed, onToggleCollapsed, darkMode, onToggleDarkMode, onStartGuide, initialSection }) {
+export function Sidebar({ menuOpen, accountCredits, onRefreshCredits, workspaces, activeWorkspaceId, activeWorkspace, activeTab, mission, onSelectWorkspace, onCreateWorkspace, onDeleteWorkspace, deletingWorkspaceId, onSelectConversation, onStartNewConversation, onStartAnalysis, onOpenAnalysis, onOpenCross, onStartCross, onSelectAgent, onOpenScript, user, collapsed, onToggleCollapsed, darkMode, onToggleDarkMode, onStartGuide, initialSection }) {
   const [creating, setCreating] = useState(false);
+  const [mview, setMview] = useState('root');
+  useEffect(() => { if (!menuOpen) { setMview('root'); setQuery(''); } }, [menuOpen]);
   const [workspaceName, setWorkspaceName] = useState('');
   const [creatingPending, setCreatingPending] = useState(false);
   // « activity » a quitté le rail (doublon de l'onglet Activité) : un ancien
   // lien ?section=activity ouvre les espaces plutôt qu'un panneau vide.
-  const [activeSection, setActiveSection] = useState(initialSection && sectionCopy[initialSection] ? initialSection : 'workspaces');
+  const [activeSection, setActiveSection] = useState(initialSection && sectionCopy[initialSection] ? initialSection : 'analyses');
   const [query, setQuery] = useState('');
   const content = sectionCopy[activeSection] || sectionCopy.workspaces;
 
   function selectSection(section) {
-    setActiveSection(section);
     setQuery('');
-    if (collapsed) onToggleCollapsed();
-    // L'accueil de Gabriel est le Psychologue, pas une conversation vide.
-    if (section === 'home') (onStartAnalysis || onStartNewConversation)();
+    // L'accueil de Gabriel est le Psychologue, pas une conversation vide : on y va sans ouvrir de panneau.
+    if (section === 'home') { setActiveSection('home'); (onStartAnalysis || onStartNewConversation)(); return; }
+    if (section === 'conversation') { onSelectAgent('conversation'); if (!collapsed) onToggleCollapsed(); return; }
+    const cible = section === 'historique' ? (HISTORIQUE.includes(activeSection) && activeSection !== 'scripts' ? activeSection : 'analyses') : section;
+    const dejaOuvert = !collapsed && (section === 'historique' ? HISTORIQUE.includes(activeSection) && activeSection !== 'scripts' : activeSection === section);
+    setActiveSection(cible);
+    // Recliquer la pastille active referme le panneau ; une autre pastille l'ouvre.
+    if (dejaOuvert || collapsed) onToggleCollapsed();
+  }
+
+  // Une seule pastille noire : le panneau ouvert, sinon la Conversation, sinon l'Accueil.
+  function pastilleActive(id) {
+    if (!collapsed && activeSection !== 'home') return id === 'historique' ? ['analyses', 'strategies', 'cross'].includes(activeSection) : activeSection === id;
+    return id === (activeTab === 'conversation' ? 'conversation' : 'home');
   }
 
   function expandNavigation() {
@@ -575,10 +640,14 @@ export function Sidebar({ workspaces, activeWorkspaceId, activeWorkspace, active
     }
   }
 
-  return <aside className={`gv2-sidebar${collapsed ? ' is-collapsed' : ''}`} aria-label="Navigation principale">
+  return <aside className={`gv2-sidebar${collapsed ? ' is-collapsed' : ''}${mview !== 'root' ? ' is-mm-full' : ''}`} aria-label="Navigation principale">
     <nav className="gv2-rail" aria-label="Navigation globale">
       <button type="button" className="gv2-rail-brand" onClick={expandNavigation} aria-label="Ouvrir le menu Gabriel"><GabrielMark size={18} /></button>
-      <div className="gv2-rail-items">{railItems.map(item => <RailButton key={item.id} item={item} active={activeSection === item.id} onClick={() => selectSection(item.id)} />)}</div>
+      <div className="gv2-rail-items">{pastilles.map(item => <RailButton key={item.id} item={item} active={pastilleActive(item.id)} onClick={() => selectSection(item.id)} />)}</div>
+      <div className="gv2-rail-foot">
+        <button type="button" className="gv2-rail-button" onClick={onToggleDarkMode} title={darkMode ? 'Passer en clair' : 'Passer en sombre'} aria-label="Changer le thème" aria-pressed={Boolean(darkMode)}><Icon name={darkMode ? 'sun' : 'moon'} size={18} /></button>
+        <a className="gv2-rail-button" href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Contact Gabriel')}`} title="Nous contacter" aria-label="Nous contacter"><Icon name="mail" size={18} /></a>
+      </div>
       <div className="gv2-rail-bottom">
         <button type="button" className={`gv2-rail-tarifs${activeTab === 'tarifs' ? ' is-active' : ''}`} title="Voir les tarifs" aria-label="Voir les tarifs" aria-pressed={activeTab === 'tarifs'} onClick={() => onSelectAgent('tarifs')}><Icon name="coin" size={17} /></button>
         <button type="button" className="gv2-rail-user" title={user?.name || user?.email || 'Votre compte'} aria-label="Votre compte" onClick={() => selectSection('settings')}><Icon name="settings" size={17} /></button>
@@ -588,8 +657,68 @@ export function Sidebar({ workspaces, activeWorkspaceId, activeWorkspace, active
       <Icon name="panelLeft" size={18} />
     </button>
 
+    {/* Téléphone : menu façon liste (masqué sur ordinateur). Même données et mêmes actions que le rail. */}
+    <div className="gv2-mm" role="navigation" aria-label="Menu">
+      {mview === 'root' && <>
+        <header className="gv2-mm-head"><h2>Gabriel</h2><button type="button" className="gv2-mm-round" aria-label="Rechercher une analyse" onClick={() => { setQuery(''); setMview('analyses'); }}><Icon name="search" size={22} /></button></header>
+        <div className="gv2-mm-scroll">
+          <div className="gv2-mm-list">
+            {[['conversation', 'message', 'Conversation'], ['activity', 'activity', 'Activité'], ['memory', 'archive', 'Mémoire']].map(([id, icon, label]) => <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} onClick={() => onSelectAgent(id)}><Icon name={icon} size={24} /><span>{label}</span></button>)}
+            {[['analyses', 'file', 'Analyses'], ['cross', 'split', 'Cross Analyses'], ['strategies', 'briefcase', 'Stratégies'], ['library', 'library', 'Bibliothèque']].map(([id, icon, label]) => <button key={id} type="button" onClick={() => { setQuery(''); setMview(id); }}><Icon name={icon} size={24} /><span>{label}</span></button>)}
+          </div>
+          <p className="gv2-mm-label">Espaces de travail</p>
+          <div className="gv2-mm-list is-small">
+            {workspaces.slice(0, 5).map(workspace => <button key={workspace.folder_id} type="button" className={workspace.folder_id === activeWorkspaceId ? 'is-active' : ''} onClick={() => onSelectWorkspace(workspace.folder_id)}><Icon name="folder" size={22} /><span>{workspace.title || 'Espace de travail'}</span></button>)}
+            <button type="button" className="is-more" onClick={() => { setQuery(''); setMview('workspaces'); }}><span>Tout voir</span></button>
+          </div>
+        </div>
+        <div className="gv2-mm-foot">
+          <button type="button" className="gv2-mm-new" onClick={onStartAnalysis || onStartNewConversation}><Icon name="plus" size={22} /><span>Analyse</span></button>
+          <button type="button" className="gv2-mm-round" aria-label="Paramètres" onClick={() => setMview('settings')}><Icon name="settings" size={24} /></button>
+        </div>
+      </>}
+
+      {mview !== 'root' && <>
+        <header className="gv2-mm-head is-sub">
+          <button type="button" className="gv2-mm-round" aria-label={mview === 'settings' ? 'Fermer' : 'Retour'} onClick={() => { setQuery(''); setMview(['profile', 'plan', 'danger'].includes(mview) ? 'settings' : 'root'); }}>{mview === 'settings' ? <Icon name="close" size={22} /> : <span className="gv2-mm-back"><Icon name="chevronRight" size={22} /></span>}</button>
+          <h2>{({ analyses: 'Analyses', cross: 'Cross Analyses', strategies: 'Stratégies', library: 'Bibliothèque', workspaces: 'Espaces de travail', settings: 'Paramètres', profile: 'Profil business', plan: 'Utilisation et plan', danger: 'Supprimer le compte' })[mview]}</h2>
+          <span className="gv2-mm-spacer" />
+        </header>
+        <div className="gv2-mm-scroll is-sub">
+          {['analyses', 'cross', 'workspaces'].includes(mview) && <label className="gv2-nav-search"><Icon name="search" size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder={mview === 'cross' ? 'Rechercher une comparaison' : mview === 'workspaces' ? 'Rechercher un espace' : 'Rechercher une analyse'} aria-label="Rechercher" /></label>}
+          {mview === 'analyses' && <AnalysesPanel query={query} onOpenAnalysis={onOpenAnalysis || (() => {})} onStartAnalysis={onStartAnalysis || onStartNewConversation} />}
+          {mview === 'cross' && <CrossPanel query={query} onOpenCross={onOpenCross || (() => {})} onStartCross={onStartCross || onStartAnalysis || onStartNewConversation} />}
+          {mview === 'strategies' && <StrategiesPanel />}
+          {mview === 'library' && <LibraryPanel activeWorkspace={activeWorkspace} />}
+          {mview === 'workspaces' && <div className="gv2-nav-content gv2-nav-content--workspaces"><div className="gv2-create-wrap"><button className="gv2-new-workspace" type="button" onClick={() => setCreating(value => !value)} aria-expanded={creating}><Icon name="plus" size={17} /><span>Nouvel espace</span></button>{creating && <form className="gv2-workspace-form" onSubmit={submit}><label htmlFor="mm-workspace-name">Nom de l’espace</label><div><input id="mm-workspace-name" value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} placeholder="Ex. Golden Dove" maxLength="200" /><button type="submit" disabled={!workspaceName.trim() || creatingPending}>{creatingPending ? '…' : 'Créer'}</button></div></form>}</div><WorkspaceList workspaces={workspaces} activeWorkspaceId={activeWorkspaceId} query={query} onSelectWorkspace={onSelectWorkspace} onDeleteWorkspace={onDeleteWorkspace} deletingWorkspaceId={deletingWorkspaceId} /></div>}
+          {mview === 'profile' && <ProfileForm />}
+          {mview === 'plan' && <PlanUsage workspaces={workspaces} />}
+          {mview === 'danger' && <DeleteAccount user={user} />}
+
+          {mview === 'settings' && <>
+            <div className="gv2-mm-card"><div className="gv2-mm-row is-static"><span className="gv2-mm-avatar">{workspaceInitial(user?.name || user?.email || 'G')}</span><b>Compte</b><em>{user?.name || user?.email?.split('@')[0] || ''}</em></div></div>
+            <div className="gv2-mm-card gv2-mm-credits">
+              <div className="gv2-mm-credits-top"><div><small>Crédits disponibles</small><strong>{accountCredits ?? '–'}</strong></div>{onRefreshCredits && <button type="button" onClick={onRefreshCredits} aria-label="Actualiser le solde de crédits"><Icon name="refresh" size={17} /></button>}</div>
+              <div className="gv2-mm-credits-actions"><button type="button" onClick={() => onSelectAgent('tarifs')}>Voir les tarifs</button><a href="/upgrade">Mettre à niveau</a></div>
+            </div>
+            <div className="gv2-mm-card">
+              <button type="button" className="gv2-mm-row" onClick={() => setMview('profile')}><Icon name="briefcase" size={22} /><b>Profil business</b><Icon name="chevronRight" size={16} /></button>
+              <button type="button" className="gv2-mm-row" onClick={() => setMview('plan')}><Icon name="activity" size={22} /><b>Utilisation et plan</b><Icon name="chevronRight" size={16} /></button>
+              <button type="button" className="gv2-mm-row" onClick={onStartGuide}><Icon name="sparkle" size={22} /><b>Relancer le guide</b><Icon name="chevronRight" size={16} /></button>
+              <button type="button" className="gv2-mm-row" onClick={() => setMview('danger')}><Icon name="close" size={22} /><b>Supprimer le compte</b><Icon name="chevronRight" size={16} /></button>
+            </div>
+            <div className="gv2-mm-card"><a className="gv2-mm-row is-danger" href="/logout"><Icon name="send" size={22} /><b>Se déconnecter</b></a></div>
+          </>}
+        </div>
+      </>}
+    </div>
+
     {!collapsed && <section className="gv2-nav-detail" aria-label={content.title}>
-      <header className="gv2-nav-detail-header"><div><p>{content.eyebrow}</p><h2>{content.title}</h2></div><div className="gv2-nav-shortcuts" aria-label="Sections du menu">{railItems.map(item => <RailButton key={item.id} item={item} active={activeSection === item.id} onClick={() => selectSection(item.id)} />)}</div></header>
+      <header className="gv2-nav-detail-header"><div><p>{content.eyebrow}</p><h2>{content.title}</h2></div></header>
+      {HISTORIQUE.includes(activeSection) && <nav className="gv2-nav-menu" aria-label="Sections du menu">{railItems.map(item =>
+        <button key={item.id} type="button" className={activeSection === item.id ? 'is-active' : ''} aria-current={activeSection === item.id ? 'page' : undefined} onClick={() => { setActiveSection(item.id); setQuery(''); }}>
+          <Icon name={item.icon} size={16} /><span>{item.label}</span>{item.hint && <small>{item.hint}</small>}
+        </button>)}</nav>}
       <label className="gv2-nav-search"><Icon name="search" size={15} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder={content.search} aria-label={content.search} /></label>
 
       {activeSection === 'home' && <HomePanel activeWorkspace={activeWorkspace} activeTab={activeTab} onStartNewConversation={onStartNewConversation} onStartAnalysis={onStartAnalysis || onStartNewConversation} onSelectAgent={onSelectAgent} onOpenAnalysis={onOpenAnalysis} />}
@@ -599,6 +728,7 @@ export function Sidebar({ workspaces, activeWorkspaceId, activeWorkspace, active
       {activeSection === 'library' && <LibraryPanel activeWorkspace={activeWorkspace} />}
       {activeSection === 'team' && <TeamPanel activeTab={activeTab} query={query} onSelectAgent={onSelectAgent} />}
       {activeSection === 'strategies' && <StrategiesPanel />}
+      {activeSection === 'scripts' && <ScriptsPanel query={query} onStartCreator={() => onSelectAgent('createur')} onOpenScript={onOpenScript} />}
       {activeSection === 'settings' && <SettingsPanel user={user} workspaces={workspaces} darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} onStartGuide={onStartGuide} />}
     </section>}
   </aside>;

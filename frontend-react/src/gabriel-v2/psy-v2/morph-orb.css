@@ -3,7 +3,7 @@
   --ink: var(--foreground, #1d1d1f);
   --paper: #fbfbfc;
   --sage-c: #718078;
-  --champ: #b08a52;
+  --champ: #8e8e8e;
   --slate-c: #66727d;
   --oCenter: 0;
   position: fixed; inset: 0; overflow: hidden;

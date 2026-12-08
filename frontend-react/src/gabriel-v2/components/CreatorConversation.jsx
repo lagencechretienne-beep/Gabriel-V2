@@ -278,7 +278,7 @@ function clearPendingCreation() {
   try { window.localStorage.removeItem(PENDING_CREATION_KEY); } catch (_) { /* facultatif */ }
 }
 
-export function CreatorConversation({ workspace, lastAnalysis, creatorHandoff, settings, refinementRequest, onHasOutputChange, onWorkspaceChange, onSettingsChange, contextCollapsed, onShowContext }) {
+export function CreatorConversation({ workspace, lastAnalysis, creatorHandoff, settings, refinementRequest, openScript, onScriptOpened, onHasOutputChange, onWorkspaceChange, onSettingsChange, contextCollapsed, onShowContext }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [result, setResult] = useState(null);
@@ -286,6 +286,7 @@ export function CreatorConversation({ workspace, lastAnalysis, creatorHandoff, s
   const [suggestionsVisible, setSuggestionsVisible] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const scriptOpenedRef = useRef(false);
   const [copiedResultId, setCopiedResultId] = useState('');
   const [isListening, setIsListening] = useState(false);
   const inputRef = useRef(null);
@@ -356,19 +357,39 @@ export function CreatorConversation({ workspace, lastAnalysis, creatorHandoff, s
     setInput('');
     setSuggestionsVisible(true);
     setSaved(false);
+    scriptOpenedRef.current = false;
     if (!workspace?.creator_output_id) return () => { live = false; };
     fetchV2(`/api/v2/jobs/${encodeURIComponent(workspace.creator_output_id)}`).then(async response => {
       if (isLoginResponse(response)) { window.location.assign('/login'); return null; }
       const payload = await readApiPayload(response, 'La création enregistrée');
       return response.ok ? payload : null;
     }).then(payload => {
-      if (!live || payload?.status !== 'done' || !payload.data || !textOf(payload.data)) return;
+      if (!live || scriptOpenedRef.current || payload?.status !== 'done' || !payload.data || !textOf(payload.data)) return;
       setResult(payload.data);
       setSuggestionsVisible(false);
       setMessages([makeMessage('assistant', 'result', { result: payload.data, label: 'Création enregistrée' })]);
     }).catch(() => {});
     return () => { live = false; };
   }, [workspace?.folder_id, workspace?.creator_output_id]);
+
+  // Script rouvert depuis l'historique (barre latérale) : déclaré après le reset ci-dessus pour passer après lui au montage.
+  useEffect(() => {
+    const item = openScript?.item;
+    if (!item) return;
+    let content = item.content_json;
+    if (typeof content === 'string') { try { content = JSON.parse(content); } catch (_) { content = null; } }
+    const reopened = content && typeof content === 'object' ? { ...content, full_text: textOf(content) || item.full_text || '' } : { full_text: item.full_text || '' };
+    if (!textOf(reopened)) return;
+    scriptOpenedRef.current = true;
+    setResult(reopened);
+    setInput('');
+    setSuggestionsVisible(false);
+    setSaved(true);
+    setMessages([makeMessage('assistant', 'result', { result: reopened, label: 'Script rouvert' })]);
+    const patch = Object.fromEntries([['contentType', item.content_type], ['tone', item.tone], ['channel', item.channel]].filter(([, value]) => value));
+    if (Object.keys(patch).length) onSettingsChange(patch);
+    onScriptOpened?.(); // consommé : un retour plus tard sur le Créateur ne le rouvre pas une 2e fois
+  }, [openScript?.at]);
 
   useEffect(() => {
     if (!refinementRequest?.id || !refinementRequest.text || !result) return;

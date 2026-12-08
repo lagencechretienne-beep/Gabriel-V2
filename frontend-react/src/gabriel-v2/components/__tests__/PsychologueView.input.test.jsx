@@ -73,11 +73,13 @@ describe('Changement de plateforme', () => {
     const user = userEvent.setup();
     render(<PsychologueView workspace={null} />);
 
+    // Scène psy-v2 : un seul champ, la plateforme choisie se lit sur la puce de source.
     await chooseSource(user, 'Instagram');
-    expect(screen.getByPlaceholderText(/publication Instagram/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Source d'analyse : Instagram/ })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Collez le lien d'une vidéo/)).toBeInTheDocument();
 
     await chooseSource(user, 'TikTok');
-    expect(screen.getByPlaceholderText(/vidéo TikTok/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Source d'analyse : TikTok/ })).toBeInTheDocument();
   });
 
   it('n’annonce pas Google tant que sa collecte n’est pas connectée', async () => {
@@ -100,12 +102,13 @@ describe('Changement de plateforme', () => {
     const user = userEvent.setup();
     render(<PsychologueView workspace={null} />);
     await chooseSource(user, 'Instagram');
-    expect(screen.getByRole('status')).toHaveTextContent(/Instagram/);
+    const statut = () => document.querySelector('.gv2-psy2-status');
+    expect(statut()).toHaveTextContent(/Instagram/);
 
     await chooseSource(user, 'Fichier');
     // Le statut est un état partagé : sans nettoyage il restait affiché sous
     // la zone de dépôt, en parlant d'un lien qu'on ne saisit plus.
-    expect(screen.getByRole('status')).not.toHaveTextContent(/Instagram/);
+    expect(statut()).not.toHaveTextContent(/Instagram/);
   });
 });
 
@@ -136,11 +139,11 @@ describe('Conditions de lancement', () => {
     global.fetch = mockFetchOnce({ comments_preview: ['a'], comments_count: 150 });
     render(<PsychologueView workspace={null} />);
 
-    await user.type(screen.getByPlaceholderText(/vidéo YouTube/), 'https://youtube.com/watch?v=abc');
+    await user.type(screen.getByPlaceholderText(/Collez le lien d'une vidéo/), 'https://youtube.com/watch?v=abc');
     await user.click(screen.getByRole('button', { name: /Vérifier le lien/ }));
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/150 commentaires détectés/);
+      expect(document.querySelector('.gv2-psy2-status')).toHaveTextContent(/150 commentaires détectés/);
     });
     expect(screen.getByRole('button', { name: /Lancer l'analyse/ })).toBeEnabled();
   });
@@ -150,11 +153,11 @@ describe('Conditions de lancement', () => {
     global.fetch = mockFetchOnce({ error: 'Vidéo introuvable ou commentaires désactivés.' });
     render(<PsychologueView workspace={null} />);
 
-    await user.type(screen.getByPlaceholderText(/vidéo YouTube/), 'https://youtube.com/watch?v=zzz');
+    await user.type(screen.getByPlaceholderText(/Collez le lien d'une vidéo/), 'https://youtube.com/watch?v=zzz');
     await user.click(screen.getByRole('button', { name: /Vérifier le lien/ }));
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/Vidéo introuvable/);
+      expect(document.querySelector('.gv2-psy2-status')).toHaveTextContent(/Vidéo introuvable/);
     });
     // Un lien refusé ne doit ouvrir aucun chemin vers l'analyse : le composer
     // reste sur la vérification tant que la source n'est pas validée.
@@ -176,7 +179,7 @@ describe('Aperçu de la source', () => {
     global.fetch = vi.fn();
     render(<PsychologueView workspace={null} />);
 
-    await user.type(screen.getByPlaceholderText(/vidéo YouTube/), 'https://www.youtube.com/watch?v=ud9o4GHHX6k');
+    await user.type(screen.getByPlaceholderText(/Collez le lien d'une vidéo/), 'https://www.youtube.com/watch?v=ud9o4GHHX6k');
 
     expect(screen.getByText('Vidéo YouTube · ud9o4GHHX6k')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Vignette de Vidéo YouTube/ })).toHaveAttribute('src', 'https://i.ytimg.com/vi/ud9o4GHHX6k/hqdefault.jpg');
@@ -204,15 +207,19 @@ describe('Accueil : le Psychologue comme porte d’entrée', () => {
   it('promet des signaux observables, pas une lecture des pensées', () => {
     render(<PsychologueView workspace={null} />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Psychologie avancée.');
-    // Les mots-clés sont animés dans des <em> : on lit la phrase entière.
-    expect(document.querySelector('.gv2-psy-landing-subtitle')).toHaveTextContent('Découvrez le marché caché, les peurs et les aspirations de votre audience.');
+    // Les mots-clés sont dans des <em> : on lit la phrase entière du bloc d'accueil.
+    expect(document.querySelector('.mo-greet')).toHaveTextContent('Découvrez le marché caché, les peurs et les aspirations de votre audience.');
+  });
+
+  it('rappelle que chaque lecture part de signaux observables', () => {
+    render(<PsychologueView workspace={null} />);
     expect(screen.getByText(/Aucune pensée devinée/)).toBeInTheDocument();
   });
 
   it('prépare la bonne source quand on choisit ce qu’on veut comprendre', async () => {
     const user = userEvent.setup();
     render(<PsychologueView workspace={null} />);
-    const intentions = screen.getByRole('region', { name: 'Que voulez-vous comprendre ?' });
+    const intentions = screen.getByLabelText('Que voulez-vous comprendre ?');
 
     await user.click(within(intentions).getByRole('button', { name: /Analyser des avis clients/ }));
     expect(screen.getByPlaceholderText(/Collez vos commentaires ici/)).toBeInTheDocument();
@@ -225,16 +232,16 @@ describe('Accueil : le Psychologue comme porte d’entrée', () => {
 
     await user.click(within(intentions).getByRole('button', { name: /Comprendre une audience/ }));
     expect(screen.getByRole('button', { name: /Cross Analyse — comparer/ })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByPlaceholderText(/vidéo YouTube/)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Collez le lien d'une vidéo/)).toBeInTheDocument();
   });
 
-  it('rouvre une analyse récente en un clic', async () => {
+  it('rouvre la dernière analyse en un clic', async () => {
     fetchAvecHistorique();
     const user = userEvent.setup();
     render(<PsychologueView workspace={null} />);
-    const recents = await screen.findByRole('region', { name: 'Analyses récentes' });
-    expect(within(recents).getByText(/115 commentaires/)).toBeInTheDocument();
-    await user.click(within(recents).getByRole('button', { name: /Lancement produit/ }));
+    const derniere = await screen.findByRole('button', { name: 'Ouvrir la dernière analyse' });
+    expect(derniere).toHaveTextContent(/Lancement produit/);
+    await user.click(derniere);
     expect(await screen.findByText('Une audience curieuse mais prudente')).toBeInTheDocument();
   });
 

@@ -77,7 +77,6 @@
     height:100%;
     object-fit:cover;
     object-position:center top;
-    filter:grayscale(1) contrast(1.08);
     display:block;
   }
   .df-empty-title { font-size:15px; font-weight:500; color:var(--text-primary); margin-bottom:8px; }
@@ -212,7 +211,7 @@
   {% else %}
   <div class="df-empty">
     <div class="df-empty-agent" aria-hidden="true">
-      <img src="{{ url_for('static', filename='images/psychologue-agent.jpeg') }}" alt="">
+      <img src="{{ url_for('static', filename='images/personas/p11.jpeg') }}" alt="">
     </div>
     <div class="df-empty-title">Analyse non lancée</div>
     <div class="df-empty-desc">Commencez par sélectionner une source dans l'étape 1 pour analyser votre audience.</div>

@@ -5,7 +5,7 @@ export const agents = {
     shortName: 'Psychologue',
     role: 'Comprendre les émotions, motivations et freins de votre audience.',
     path: '/psychologue',
-    portrait: '/static/images/psychologue-agent.jpeg',
+    portrait: '/static/images/personas/p11.jpeg',
     contextLabel: 'Analyse d’audience',
   },
   stratege: {

@@ -145,13 +145,14 @@ describe('Salle Cross', () => {
     await user.click(await screen.findByRole('button', { name: /Ouvrir l’audience A/ }));
     await screen.findByText('Place dans la comparaison');
 
-    await user.click(screen.getAllByRole('button', { name: /Construire la stratégie →/ })[0]);
+    // Affichage ordinateur (maquette) : Stratège et Créateur se proposent en fin de lecture, sur le dernier espace.
+    await user.click(screen.getAllByRole('tab').at(-1));
+    await user.click(screen.getByRole('button', { name: /Construire la stratégie/ }));
     expect(JSON.parse(window.sessionStorage.getItem('gabriel_for_stratege')).analysis_id).toBe(A.analysis_id);
     expect(onNavigateAgent).toHaveBeenCalledWith('stratege');
 
     onAnalysisReady.mockClear();
-    await user.click(screen.getAllByRole('tab').at(-1));                    // « Passer au Créateur » ferme la lecture, sur le dernier onglet
-    await user.click(screen.getByRole('button', { name: /Passer au Créateur →/ }));
+    await user.click(screen.getByRole('button', { name: /Passer au Créateur/ }));
     expect(onAnalysisReady).toHaveBeenCalledWith({ id: A.analysis_id, title: A.title });
     expect(onNavigateAgent).toHaveBeenCalledWith('createur');
   });

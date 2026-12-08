@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Paperclip, Plus, RefreshCw, X } from "./icons";
 import MorphOrb, { type Phase } from "./MorphOrb";
+import BrainMark from "./BrainMark";
 import {
   CROSS_MAX_SOURCES, CROSS_MIN_SOURCES, INTENTIONS, LINK_SOURCES, LOADING_STAGES,
   dateCourte, fmtCount, fmtDuration, loadingPhase, makeSourcePreview,
 } from "./psy-helpers";
 import type { PsyPlatform, PsyTab, PsychoSceneProps } from "./types";
 import "./psy-v2.css";
+
+const STAGE_TITLES = ["Collecte des commentaires", "Analyse des émotions", "Construction des personas"] as const;
+const STAGE_DESCS = ["Lecture des commentaires de la vidéo", "Mesure des émotions, de la tonalité et des signaux", "Personas, peurs et désirs de votre audience"] as const;
 
 const DEFAULT_SUMMARY = "Votre audience a été lue. Ouvrez le rapport pour voir ses émotions, ses objections et ses personas.";
 
@@ -26,6 +30,14 @@ export function PsychoScene(props: PsychoSceneProps) {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
+  const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
+    const mq = window.matchMedia("(max-width: 640px)");
+    const on = () => setIsMobile(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
 
   // ── Même logique de décision que PsychoInput ──
   const config = LINK_SOURCES[platform];
@@ -119,6 +131,9 @@ export function PsychoScene(props: PsychoSceneProps) {
               </button>
             ))}
             <hr />
+            <button type="button" role="option" className="gv2-psy2-menu-cross" aria-selected={crossMode} onClick={() => { setMenuOpen(false); onToggleCross(); }}>
+              <span className="gv2-psy2-mark" aria-hidden="true">≋</span>Comparer plusieurs audiences{crossMode && <Check size={15} />}
+            </button>
             <button type="button" role="option" aria-selected={tab === "manual"} onClick={() => selectSource("manual")}>
               <span className="gv2-psy2-mark" aria-hidden="true">≡</span>Commentaires{tab === "manual" && <Check size={15} />}
             </button>
@@ -192,6 +207,30 @@ export function PsychoScene(props: PsychoSceneProps) {
       onRetry={onRetry}
       onOpenReport={onOpenReport}
     >
+      {/* Accueil mobile : cerveau numérique (masqué par CSS sur ordinateur, et seulement dessiné au repos) */}
+      <div className="gv2-brain-wrap" data-show={phase === "idle" && status === "input" ? "" : undefined}>
+        {isMobile && phase === "idle" && status === "input" && <BrainMark />}
+      </div>
+
+      {/* Mobile : bandeau « dernière analyse » posé sur la barre (données réelles de l'historique) */}
+      {recentAnalyses[0] && onOpenAnalysis && (
+        <button type="button" className="gv2-psy2-notice" data-show={phase === "idle" && status === "input" && !sourcePreview && !crossMode ? "" : undefined}
+          onClick={() => onOpenAnalysis(recentAnalyses[0].analysis_id)} aria-label="Ouvrir la dernière analyse">
+          <span className="gv2-psy2-notice-ico" aria-hidden="true"><Check size={20} /></span>
+          <span className="gv2-psy2-notice-txt">
+            <b>Dernière analyse</b>
+            <span>{[recentAnalyses[0].title || recentAnalyses[0].source, recentAnalyses[0].created_at && dateCourte(recentAnalyses[0].created_at)].filter(Boolean).join(" · ")}</span>
+          </span>
+          <span className="gv2-psy2-notice-see">Voir</span>
+        </button>
+      )}
+
+      {/* Mobile : titre en deux tons et phrase d'explication pendant l'analyse */}
+      <h2 className="gv2-psy2-lt" data-show={status === "loading" ? "" : undefined}>
+        <span>{isCross ? "Comparaison de" : "Décryptage de"}</span><br />{isCross ? "vos audiences…" : "votre audience…"}
+      </h2>
+      <p className="gv2-psy2-lwhy" data-show={status === "loading" ? "" : undefined}>Gabriel transforme des commentaires en émotions, en peurs et en profils.</p>
+
       {/* Au-dessus de la barre : aperçu, file d'audiences, intentions */}
       <div className="gv2-psy2-above" data-show={phase === "idle" ? "" : undefined}>
         {crossMode && crossSources.length > 0 && (
@@ -266,9 +305,19 @@ export function PsychoScene(props: PsychoSceneProps) {
       {/* Pendant la réflexion : étapes réelles + audiences comparées */}
       <div className="gv2-psy2-thinking" data-show={phase === "think" && status === "loading" ? "" : undefined} aria-label="Étapes de l’analyse">
         <ol className="gv2-psy2-stages">
-          {LOADING_STAGES.map((label, i) => (
-            <li key={label} className={i === stage ? "is-active" : i < stage ? "is-complete" : ""}>{label}</li>
-          ))}
+          {LOADING_STAGES.map((label, i) => {
+            const done = i < stage;
+            const chips = i === 0 ? [comments ? `${comments} commentaires` : "", currentLabel] : i === 1 ? ["Émotions", "Tonalité", "Signaux"] : ["Personas", "Peurs et désirs"];
+            return (
+              <li key={label} className={i === stage ? "is-active" : done ? "is-complete" : ""}>
+                <span className="gv2-psy2-st-mark" aria-hidden="true">{done ? <Check size={14} /> : null}</span>
+                <span className="gv2-psy2-st-label">{label}</span>
+                <b className="gv2-psy2-st-title">{STAGE_TITLES[i]}</b>
+                <small className="gv2-psy2-st-desc">{STAGE_DESCS[i]}</small>
+                {done && <span className="gv2-psy2-st-chips">{chips.filter(Boolean).map((c) => <em key={c}>{c}<Check size={12} /></em>)}</span>}
+              </li>
+            );
+          })}
         </ol>
         {loadingSources.length > 0 && (
           <div className="gv2-psy2-lsources">

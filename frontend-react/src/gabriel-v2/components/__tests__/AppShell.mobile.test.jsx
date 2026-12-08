@@ -69,10 +69,9 @@ describe('Menu en tiroir sur téléphone', () => {
     render(<AppShell bootstrap={bootstrap} />);
     await user.click(await screen.findByRole('button', { name: 'Ouvrir le menu de navigation' }));
     const rail = screen.getAllByRole('navigation').find(n => n.getAttribute('aria-label') === 'Navigation globale');
-    await user.click(rail.querySelector('button[aria-label="Agents"]'));
-    const ligne = [...document.querySelectorAll('.gv2-agent-nav-row')].find(row => row.textContent.includes('Créateur'));
-    await user.click(ligne);
-    await waitFor(() => expect(document.querySelector('nav.gv2-tabs button.is-active')).toHaveTextContent('Créateur'));   // l'agent a bien changé
+    globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };   // la Conversation en a besoin, jsdom ne l'a pas
+    await user.click(rail.querySelector('button[aria-label="Conversation"]'));
+    await waitFor(() => expect(document.querySelector('nav.gv2-tabs button.is-active')).toHaveTextContent('Conversation'));   // la destination a bien changé
     await waitFor(() => expect(shell()).not.toHaveClass('is-mobile-menu-open'));
   });
 

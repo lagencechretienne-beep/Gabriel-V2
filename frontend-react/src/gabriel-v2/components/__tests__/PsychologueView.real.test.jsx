@@ -14,8 +14,17 @@ import userEvent from '@testing-library/user-event';
 import { PsychologueView } from '../PsychologueView.jsx';
 import REEL from './fixtures/psychologue-analyse-reelle.json';
 import YOUTUBE from './fixtures/psychologue-analyse-youtube.json';
+import { parcourirDesk, normaliser } from './parcourirDesk.js';
 
-async function analyser(resultat = REEL, props = {}) {
+/** Simule un écran de téléphone (≤ 640 px) pour useIsPhone. */
+function enTelephone() {
+  window.matchMedia = (query) => ({ matches: /max-width/.test(query), media: query,
+    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+}
+
+/** telephone : vue détaillée du téléphone (ancien rendu) ; sinon, affichage ordinateur. */
+async function analyser(resultat = REEL, props = {}, { telephone = false } = {}) {
+  if (telephone) enTelephone();
   global.fetch = vi.fn(async (url) => ({
     ok: true, status: 200, redirected: false, url: 'http://x',
     text: async () => JSON.stringify(
@@ -31,15 +40,14 @@ async function analyser(resultat = REEL, props = {}) {
   await user.type(screen.getByPlaceholderText(/Collez vos commentaires ici/), 'un\ndeux\ntrois');
   await user.click(screen.getByRole('button', { name: /Lancer l'analyse/ }));
   await vi.advanceTimersByTimeAsync(3500);
-  await waitFor(() => expect(screen.getByText('Résultats')).toBeInTheDocument());
+  if (telephone) await user.click(await screen.findByRole('button', { name: 'Détail' }));
+  await waitFor(() => expect(screen.getByRole('tab', { name: 'Synthèse' })).toBeInTheDocument());
   return user;
 }
 
 async function onglet(user, nom) {
   await user.click(screen.getByRole('tab', { name: new RegExp(`^${nom}`) }));
 }
-
-const normaliser = (t) => String(t).replace(/\s+/g, ' ').trim();
 
 /* Clés techniques volontairement non affichées : identifiants, doublons
    internes d'un bloc déjà rendu autrement, ou signaux bruts de calcul. */
@@ -54,6 +62,7 @@ const IGNORES = [
   /\.(label|level|stance_dominante|emotion_dominante|signal)$/,
   /^kpis\.[a-z_]+\.(formule|label)$/,                    // vérifiés à part (texte court)
   /^personas\.\d+\.poids$/,
+  /^personas\.\d+\.cluster_grounding_reason$/,           // code interne, affiché traduit (problème 31)
   /\.(comment_id|external_comment_id)$/,                   // identifiants techniques
   /(^|\.)[^.]*[^a-z0-9_.][^.]*$/i,                         // clé cassée par un JSON invalide
 ];
@@ -75,21 +84,29 @@ beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
 });
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); cleanup(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); cleanup(); delete window.matchMedia; });
 
 describe.each([
-  ['texte libre, mistral-small', REEL],
-  ['vidéo YouTube de 115 commentaires, ministral-14b', YOUTUBE],
-])('Une vraie analyse (%s), lue en entier', (_nom, ANALYSE) => {
+  ['texte libre, mistral-small', 'ordinateur', REEL],
+  ['vidéo YouTube de 115 commentaires, ministral-14b', 'ordinateur', YOUTUBE],
+  ['texte libre, mistral-small', 'téléphone, vue détaillée', REEL],
+  ['vidéo YouTube de 115 commentaires, ministral-14b', 'téléphone, vue détaillée', YOUTUBE],
+])('Une vraie analyse (%s), lue en entier sur %s', (_nom, ecran, ANALYSE) => {
   it('affiche chaque phrase produite par le backend dans un des onglets', async () => {
     /* Le test qui garantit « toutes les informations » : on parcourt la
        réponse réelle, et chaque phrase doit se retrouver à l'écran. */
-    const user = await analyser(ANALYSE);
+    const telephone = ecran !== 'ordinateur';
+    const user = await analyser(ANALYSE, {}, { telephone });
     let texte = '';
-    for (const tab of screen.getAllByRole('tab').map((t) => t.textContent)) {
-      await user.click(screen.getByRole('tab', { name: tab }));
-      // Les méthodes de calcul sont repliées mais présentes dans le DOM.
-      texte += ' ' + normaliser(document.querySelector('.gv2-psy-result').textContent);
+    if (telephone) {
+      for (const tab of screen.getAllByRole('tab').map((t) => t.textContent)) {
+        await user.click(screen.getByRole('tab', { name: tab }));
+        // Les méthodes de calcul sont repliées mais présentes dans le DOM.
+        texte += ' ' + normaliser(document.querySelector('.gv2-psy-result').textContent);
+      }
+    } else {
+      // Ordinateur : chaque espace, vue, chapitre, persona et compartiment.
+      ({ texte } = await parcourirDesk(user));
     }
     // « Cette semaine : Lancer… » s'affiche en deux morceaux (horizon, action).
     // Le gras markdown (**mot**) est rendu en <strong> : on compare sans les astérisques.
@@ -103,9 +120,9 @@ describe.each([
   }, 30000);
 });
 
-describe('Corrections de lecture sur la forme réelle', () => {
+describe('Corrections de lecture sur la forme réelle (vue détaillée du téléphone)', () => {
   it('montre le verdict et la lecture de chaque indicateur, et sa méthode', async () => {
-    const user = await analyser();
+    const user = await analyser(REEL, {}, { telephone: true });
     await onglet(user, 'Tableau de bord');
     expect(screen.getByText(REEL.kpis.alignement.description)).toBeInTheDocument();
     expect(screen.getByText(REEL.kpis.alignement.formule)).toBeInTheDocument();
@@ -113,13 +130,13 @@ describe('Corrections de lecture sur la forme réelle', () => {
   });
 
   it('lit la tension principale dans resume_tendances', async () => {
-    const user = await analyser();
+    const user = await analyser(REEL, {}, { telephone: true });
     await onglet(user, 'Tableau de bord');
     expect(screen.getByText(REEL.dashboard.resume_tendances.tension_principale)).toBeInTheDocument();
   });
 
   it('montre les commentaires amplifiés, rangés à la racine du résultat', async () => {
-    const user = await analyser();
+    const user = await analyser(REEL, {}, { telephone: true });
     await onglet(user, 'Tableau de bord');
     expect(screen.getByText('Commentaires les plus amplifiés')).toBeInTheDocument();
     // likes à 0 et auteur « inconnu » : rien d'inventé ni de trompeur.
@@ -128,7 +145,7 @@ describe('Corrections de lecture sur la forme réelle', () => {
   });
 
   it('affiche les mots du lexique sans leur score brut', async () => {
-    const user = await analyser();
+    const user = await analyser(REEL, {}, { telephone: true });
     await onglet(user, 'Tableau de bord');
     const carte = screen.getByText('Mots les plus significatifs').closest('.gv2-psy-card');
     const affiches = [...carte.querySelectorAll('.gv2-psy-tokens span')].map((n) => n.textContent);
@@ -136,7 +153,7 @@ describe('Corrections de lecture sur la forme réelle', () => {
   });
 
   it('montre les mots des champs lexicaux', async () => {
-    const user = await analyser();
+    const user = await analyser(REEL, {}, { telephone: true });
     await onglet(user, 'Tableau de bord');
     const champ = REEL.dashboard.lexical_fields[0];
     const carte = document.querySelectorAll('.gv2-psy-field')[0];
@@ -144,7 +161,7 @@ describe('Corrections de lecture sur la forme réelle', () => {
   });
 
   it('masque les positions vides et écrit les camps en clair', async () => {
-    const user = await analyser();
+    const user = await analyser(REEL, {}, { telephone: true });
     await onglet(user, 'Tableau de bord');
     const barres = [...document.querySelectorAll('.gv2-psy-bar-label')].map((n) => n.textContent);
     expect(barres).toContain('Opposé');
@@ -155,7 +172,7 @@ describe('Corrections de lecture sur la forme réelle', () => {
   });
 
   it('ne dessine pas de barres de résonance à 0 % quand personne n’a liké', async () => {
-    const user = await analyser();
+    const user = await analyser(REEL, {}, { telephone: true });
     await onglet(user, 'Tableau de bord');
     expect(screen.getByText('Densité argumentative par camp')).toBeInTheDocument();
     expect(document.querySelector('.gv2-psy-resonance .gv2-psy-bar-track')).toBeNull();
@@ -163,7 +180,7 @@ describe('Corrections de lecture sur la forme réelle', () => {
   });
 
   it('montre la couche sens & potentiel de la psychologie', async () => {
-    const user = await analyser();
+    const user = await analyser(REEL, {}, { telephone: true });
     await onglet(user, 'Psychologie');
     expect(screen.getByText('Sens & potentiel')).toBeInTheDocument();
     expect(screen.getByText(REEL.psychologie.potentiel_bloque)).toBeInTheDocument();
@@ -171,7 +188,7 @@ describe('Corrections de lecture sur la forme réelle', () => {
   });
 
   it('montre les six preuves statistiques calculées sans IA', async () => {
-    const user = await analyser();
+    const user = await analyser(REEL, {}, { telephone: true });
     await onglet(user, 'Tableau de bord');
     expect(screen.getByText('Preuves statistiques')).toBeInTheDocument();
     expect(screen.getByText(REEL.livrables_statistiques.repartition_camps.conclusion)).toBeInTheDocument();
@@ -179,8 +196,8 @@ describe('Corrections de lecture sur la forme réelle', () => {
 });
 
 describe('Parcours : chaque onglet mène quelque part', () => {
-  it('propose l’onglet suivant en bas de chaque onglet, jusqu’aux personas', async () => {
-    const user = await analyser();
+  it('propose l’onglet suivant en bas de chaque onglet, jusqu’aux personas (téléphone)', async () => {
+    const user = await analyser(REEL, {}, { telephone: true });
     const ordre = ['Tableau de bord', 'Psychologie', 'Stratégie', 'Personas'];
     for (const suivant of ordre) {
       await user.click(screen.getByRole('button', { name: new RegExp(`Suite : ${suivant}`) }));
@@ -194,7 +211,8 @@ describe('Parcours : chaque onglet mène quelque part', () => {
        recevait une chaîne vide. */
     const onNavigateAgent = vi.fn();
     const user = await analyser(REEL, { onNavigateAgent });
-    await user.click(screen.getAllByRole('button', { name: /Construire la stratégie/ })[0]);
+    await onglet(user, 'Stratégie');
+    await user.click(screen.getByRole('button', { name: /Construire la stratégie/ }));
     expect(onNavigateAgent).toHaveBeenCalledWith('stratege');
     const transmis = JSON.parse(window.sessionStorage.getItem('gabriel_for_stratege'));
     expect(transmis.psycho_brief).toContain(REEL.brief.qui);
@@ -228,7 +246,8 @@ describe('Parcours : chaque onglet mène quelque part', () => {
   it('copie la fiche d’un persona', async () => {
     const user = await analyser();
     await onglet(user, 'Personas');
-    await user.click(screen.getAllByRole('button', { name: 'Copier la fiche' })[0]);
+    await user.click(screen.getAllByRole('button', { name: /Explorer le profil/ })[0]);
+    await user.click(screen.getByRole('button', { name: 'Copier la fiche' }));
     expect(await navigator.clipboard.readText()).toContain(REEL.personas[0].nom);
   });
 });

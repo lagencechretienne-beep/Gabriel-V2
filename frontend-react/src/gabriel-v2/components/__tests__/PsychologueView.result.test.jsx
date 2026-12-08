@@ -264,9 +264,16 @@ const RESULTAT = {
   ],
 };
 
+/** Simule un écran de téléphone (≤ 640 px) pour useIsPhone. */
+function enTelephone() {
+  window.matchMedia = (query) => ({ matches: /max-width/.test(query), media: query,
+    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+}
+
 /** Lance une vraie analyse manuelle et attend le résultat — même chemin que
  *  l'utilisateur, plutôt qu'un montage artificiel du composant. */
 async function analyser(resultat = RESULTAT, onglet = 'Tableau de bord') {
+  enTelephone();
   global.fetch = vi.fn(async (url) => ({
     ok: true, status: 200, redirected: false, url: 'http://x',
     text: async () => JSON.stringify(
@@ -285,6 +292,9 @@ async function analyser(resultat = RESULTAT, onglet = 'Tableau de bord') {
                   'un commentaire\ndeux commentaires\ntrois commentaires');
   await user.click(screen.getByRole('button', { name: /Lancer l'analyse/ }));
   await vi.advanceTimersByTimeAsync(3500);
+  // Ces tests couvrent la vue détaillée du téléphone (ancien rendu, toujours en
+  // service). L'affichage ordinateur a ses propres tests : PsychoResultDesk.test.jsx.
+  await user.click(await screen.findByRole('button', { name: 'Détail' }));
   await waitFor(() => expect(screen.getByText('Résultats')).toBeInTheDocument());
   // L'écran s'ouvre sur la Synthèse ; la plupart des blocs mesurés vivent
   // dans le Tableau de bord. Un onglet absent (rapport pauvre) est ignoré.
@@ -299,7 +309,7 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   window.localStorage.clear();
 });
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); cleanup(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); cleanup(); delete window.matchMedia; });
 
 describe('Onglets de résultat', () => {
   it('propose les cinq onglets, dans l’ordre de lecture d’un expert', async () => {
@@ -383,9 +393,19 @@ describe('Psychologie et stratégie', () => {
     expect(screen.getByText(/évoquent le risque avant le gain/)).toBeInTheDocument();
   });
 
-  it('montre la confiance de chaque lecture', async () => {
+  it("n'affiche pas la confiance que l'IA s'attribue elle-même (problème 14)", async () => {
     await ouvrir();
-    expect(screen.getByText('confiance 82%')).toBeInTheDocument();
+    expect(screen.queryByText(/confiance 82%/)).not.toBeInTheDocument();
+    expect(screen.queryByText('90%')).not.toBeInTheDocument();
+  });
+
+  it('signale une analyse faite en mode dégradé (problème 4)', async () => {
+    await ouvrir();
+    expect(screen.queryByText('Analyse faite en mode dégradé.')).not.toBeInTheDocument();
+    cleanup();
+    await analyser({ meta: { total_commentaires: 3, avertissements: ['Bibliothèque de connaissances indisponible.'] },
+                     dashboard: {}, brief: {} }, null);
+    expect(screen.getByRole('alert')).toHaveTextContent('Bibliothèque de connaissances indisponible.');
   });
 
   it('montre les dynamiques de groupe et les tensions sociales de la lecture socio-culturelle', async () => {
@@ -773,9 +793,9 @@ describe('Fiche persona complète', () => {
     expect(screen.getByText('Mission cachée · Munroe')).toBeInTheDocument();
   });
 
-  it('montre la fiabilité du persona en pourcentage', async () => {
+  it("n'affiche pas de fiabilité de persona auto-déclarée par l'IA (problème 14)", async () => {
     await ouvrirPersonas();
-    expect(screen.getByText('82%')).toBeInTheDocument();
+    expect(screen.queryByText('Fiabilité du persona')).not.toBeInTheDocument();
   });
 
   it('ne montre pas deux fois la même émotion', async () => {

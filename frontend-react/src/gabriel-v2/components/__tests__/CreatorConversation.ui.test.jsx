@@ -51,6 +51,18 @@ describe('Studio du Créateur', () => {
     expect(onSettingsChange).toHaveBeenCalledWith({ contentType: 'linkedin' });
   });
 
+  it('rouvre un script sauvegardé depuis l’historique', async () => {
+    const onSettingsChange = vi.fn();
+    const onScriptOpened = vi.fn();
+    renderCreator({ onSettingsChange, onScriptOpened, openScript: { at: 1, item: {
+      content_type: 'linkedin', tone: 'direct', channel: 'LinkedIn',
+      content_json: JSON.stringify({ full_text: 'Accroche rouverte depuis la barre latérale.' }),
+    } } });
+    expect(await screen.findByText(/Accroche rouverte depuis la barre latérale/)).toBeInTheDocument();
+    expect(onSettingsChange).toHaveBeenCalledWith({ contentType: 'linkedin', tone: 'direct', channel: 'LinkedIn' });
+    expect(onScriptOpened).toHaveBeenCalledOnce();
+  });
+
   it('ouvre le véritable panneau Atelier du shell', async () => {
     const user = userEvent.setup();
     const onShowContext = vi.fn();

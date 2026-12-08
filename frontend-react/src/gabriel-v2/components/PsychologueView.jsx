@@ -3,7 +3,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { fetchV2, isLoginResponse, readApiPayload } from '../api-client.js';
 import { PsychoScene } from '../psy-v2/PsychoScene';
+import MobileResult from './MobileResult.jsx';
 import { ListenButton } from './ListenButton.jsx';
+import { PsychoResultDesk } from './PsychoResultDesk.jsx';
 
 /* ── PsychologueView ────────────────────────────────────────────────────
    Réimplémentation native (React) de l'agent Le Psychologue, jusqu'ici
@@ -23,6 +25,8 @@ import { ListenButton } from './ListenButton.jsx';
    vérifiable de bout en bout plutôt que de tout faire à moitié. */
 
 const PENDING_JOB_KEY = 'gabriel_pending_job';
+const ONTO_INTERVALLE_MS = 8000;   // relecture du classement 2.0 « en cours »
+const ONTO_MAX_ESSAIS = 45;        // ~6 min : au-delà, on dit « pas arrivé à temps »
 // Durées mesurées le 24/09/2026 : une Cross Analyse de deux vidéos a pris plus de
 // 9 minutes, alors que l'écran abandonnait à 8. On attend au temps, pas au nombre d'essais.
 const ANALYSIS_MAX_WAIT_MS = 20 * 60 * 1000;
@@ -523,6 +527,26 @@ function Donut({ slices, size = 128, title, subtitle, defaultMode = 'gauge' }) {
  * lisible au lieu d'afficher une section à trous.
  */
 
+/** Problème 27 : les courants de pensée sont mesurés (comptes de commentaires) mais
+    n'étaient jamais montrés sur ordinateur. */
+function CourantsDePensee({ data }) {
+  const courants = (data && Array.isArray(data.courants) ? data.courants : []).filter(c => c && c.nom);
+  if (!courants.length) return null;
+  const lus = data.commentaires_lus;
+  return <Section title="Courants de pensée"
+    hint={`Chaque commentaire est rattaché à un courant ; les pourcentages sont des comptes${lus ? ` sur ${lus} commentaires` : ''}.`}>
+    <div className="gv2-psy-card gv2-psy-card--plain gv2-psy-courants">
+      {courants.map((c, i) => <div className="gv2-psy-courant" key={i}>
+        <Bar label={c.nom} pct={c.pct || 0} count={c.nb_commentaires} />
+        {c.these && <p className="gv2-psy-section-hint">{formatInline(c.these)}</p>}
+        {(c.exemples || []).slice(0, 2).map((e, j) => <p className="gv2-psy-courant-ex" key={j}>« {esc(e)} »</p>)}
+      </div>)}
+      {typeof data.pct_sans_opinion === 'number' && data.pct_sans_opinion > 0 &&
+        <p className="gv2-psy-section-hint">{data.pct_sans_opinion}% des commentaires n'expriment pas d'opinion rattachable.</p>}
+    </div>
+  </Section>;
+}
+
 function Section({ title, hint, children }) {
   return <div className="gv2-psy-section">
     <div className="gv2-psy-section-title">{title}</div>
@@ -649,11 +673,6 @@ function Interpretation({ title, data }) {
   return <div className="gv2-psy-card gv2-psy-interp">
     <div className="gv2-psy-interp-head">
       <span className="gv2-psy-interp-title">{title}</span>
-      {typeof d.confidence_score === 'number' && (
-        <span className="gv2-psy-interp-conf">
-          confiance {Math.round(d.confidence_score * 100)}%
-        </span>
-      )}
     </div>
     {insight && <p className="gv2-psy-interp-insight">{formatInline(insight)}</p>}
 
@@ -661,7 +680,6 @@ function Interpretation({ title, data }) {
       {mecanismes.filter(m => m && m.mechanism).map((m, i) => <div className="gv2-psy-mechanism" key={i}>
         <div className="gv2-psy-mechanism-head">
           <strong>{esc(m.mechanism)}</strong>
-          {typeof m.confidence === 'number' && <span>{Math.round(m.confidence * 100)}%</span>}
         </div>
         {m.evidence && <p>{formatInline(m.evidence)}</p>}
       </div>)}
@@ -790,12 +808,14 @@ function CopyButton({ getText, label = 'Copier', className = 'gv2-psy-ghost-btn'
  *  pour qui veut vérifier — un expert ne signe pas un chiffre opaque. */
 function KpiCard({ nom, valeur }) {
   const v = valeur && typeof valeur === 'object' ? valeur : { score: valeur };
-  if (typeof v.score !== 'number') return null;
+  // Problème 10 : un indicateur non mesuré (score nul côté serveur) s'affiche comme tel, il ne disparaît pas.
+  const mesure = typeof v.score === 'number';
+  if (!mesure && !v.label) return null;
   const variables = v.variables && typeof v.variables === 'object'
     ? Object.entries(v.variables).map(([k, val]) => `${k} = ${val}`).join(' · ') : '';
   return <div className="gv2-psy-kpi">
     <div className="gv2-psy-kpi-top">
-      <div className="gv2-psy-kpi-score">{Math.round(v.score)}</div>
+      <div className="gv2-psy-kpi-score">{mesure ? Math.round(v.score) : '—'}</div>
       {v.label && <span className="gv2-psy-kpi-verdict">{esc(String(v.label))}</span>}
     </div>
     <div className="gv2-psy-kpi-name">{libelle(nom)}</div>
@@ -928,10 +948,16 @@ function syntheseEnTexte(data) {
 /* La fiche persona : portrait et identité à gauche, ce qu'il vit au
    centre, ce que l'analyse en déduit à droite. Dix-sept champs que le
    backend produisait et que l'écran n'avait jamais montrés. */
+/* Problème 31 : codes internes traduits pour le lecteur. */
+const ANCRAGE = {
+  aucun_cluster_mesure: "Aucun groupe mesuré pour cette vidéo : persona construit à partir des commentaires lus.",
+  cluster_source_inconnu: "Le groupe cité par l'IA n'existe pas dans les mesures.",
+  signaux_non_retrouves_dans_le_cluster: "Les mots cités ne se retrouvent pas dans le groupe mesuré.",
+};
+
 function PersonaCard({ persona: p, index }) {
   const nom = p.nom || `Persona ${index + 1}`;
   const signaux = (Array.isArray(p.signaux_mesures) ? p.signaux_mesures : []);
-  const conf = typeof p.confiance === 'number' ? Math.round(p.confiance * 100) : null;
   const achat = p.ce_qui_le_ferait_acheter || p.ce_qui_la_ferait_acheter;
   const fuite = p.ce_qui_le_ferait_fuir || p.ce_qui_la_ferait_fuir;
   const meta = esc([p.age ? `${p.age} ans` : '', p.genre, p.metier].filter(Boolean).join(' · '));
@@ -985,13 +1011,8 @@ function PersonaCard({ persona: p, index }) {
     </div>
 
     <div className="gv2-psy-pc-right">
-      {conf !== null && <div className="gv2-psy-stat is-wide">
-        <div className="gv2-psy-stat-lbl">Fiabilité du persona</div>
-        <div className="gv2-psy-pc-conf">{conf}%</div>
-        <div className="gv2-psy-conf-track"><div className="gv2-psy-conf-fill" style={{ width: `${conf}%` }} /></div>
-      </div>}
       <Stat label="Cluster source" value={p.cluster_source} />
-      <Stat label="Ancrage dans les données" value={p.cluster_grounding_reason} />
+      <Stat label="Ancrage dans les données" value={ANCRAGE[p.cluster_grounding_reason] || p.cluster_grounding_reason} />
       <Stat label="Tension existentielle" value={p.tension_existentielle} />
       <Stat label="Quête · Frankl" value={p.quete_de_sens} />
       <Stat label="Biais · Kahneman" value={p.biais_cognitifs} />
@@ -1188,7 +1209,7 @@ const PREUVES_STATISTIQUES = [
   ['distribution_relevance', 'Pertinence des commentaires'],
 ];
 
-function PsychoResult({ data, onReset, onGoToStratege, onGoToCreateur, partial = false }) {
+export function PsychoResultFull({ data, onReset, onGoToStratege, onGoToCreateur, partial = false }) {
   const [tab, setTab] = useState('');
 
   const db = data.dashboard || {};
@@ -1256,6 +1277,7 @@ function PsychoResult({ data, onReset, onGoToStratege, onGoToCreateur, partial =
   const livrablesPurs = PREUVES_STATISTIQUES.filter(([cle]) => (livr[cle] || {}).conclusion);
 
   const aPsychologie = Boolean(
+    ((data.courants_de_pensee || {}).courants || []).length ||
     interp.psychologique || interp.socio_culturelle || Object.keys(psy).length ||
     Object.keys(asp).length || Object.keys(transfo).length || Object.keys(cult).length ||
     GRILLE.some(([cle]) => grille[cle]) || LIVRABLES.some(([cle]) => (livr[cle] || {}).conclusion));
@@ -1278,6 +1300,9 @@ function PsychoResult({ data, onReset, onGoToStratege, onGoToCreateur, partial =
     ...(personas.length ? [{ id: 'personas', label: `Personas (${personas.length})` }] : []),
   ];
   const actif = tabs.some(t => t.id === tab) ? tab : tabs[0].id;
+  // Problème 18 : l'onglet affiché en premier reste affiché quand la synthèse
+  // arrive en cours de lecture ; seul le lecteur change d'onglet.
+  useEffect(() => { if (!tab) setTab(actif); }, [tab, actif]);
   const rang = tabs.findIndex(t => t.id === actif);
   const suivant = tabs[rang + 1];
 
@@ -1291,6 +1316,7 @@ function PsychoResult({ data, onReset, onGoToStratege, onGoToCreateur, partial =
     data.source_label,
     meta.total_commentaires != null ? `${meta.total_commentaires} commentaires collectés` : '',
     meta.commentaires_analyses != null ? `${meta.commentaires_analyses} analysés` : '',
+    meta.commentaires_lus_par_ia != null ? `${meta.commentaires_lus_par_ia} lus en détail par l'IA` : '',
     fib.label_confiance ? `fiabilité : ${String(fib.label_confiance).toLowerCase()}` : '',
   ].filter(Boolean).join(' · ');
 
@@ -1329,6 +1355,14 @@ function PsychoResult({ data, onReset, onGoToStratege, onGoToCreateur, partial =
       </div>
     </div>}
 
+    {(meta.avertissements || []).length > 0 && <div className="gv2-psy-partial is-warning" role="alert">
+      <span className="gv2-psy-partial-dot" aria-hidden="true" />
+      <div>
+        <strong>Analyse faite en mode dégradé.</strong>
+        {meta.avertissements.map((a, i) => <span key={i}> {esc(a)}</span>)}
+      </div>
+    </div>}
+
     {qui && <div className="gv2-psy-hero">
       <div className="gv2-psy-hero-label">Ce que dit cette audience</div>
       <p className="gv2-psy-hero-text">{formatInline(qui)}</p>
@@ -1340,7 +1374,7 @@ function PsychoResult({ data, onReset, onGoToStratege, onGoToCreateur, partial =
 
     {/* Les quatre chiffres clés restent visibles quel que soit l'onglet. */}
     <div className="gv2-psy-stats-grid">
-      <StatChip value={meta.total_commentaires || 0} count={`${meta.commentaires_analyses || 0} qualifiés`} label="Collectés"
+      <StatChip value={meta.total_commentaires || 0} count={`${meta.commentaires_analyses || 0} analysés`} label="Collectés"
         ratio={meta.total_commentaires ? (meta.commentaires_analyses || 0) / meta.total_commentaires : 0} />
       <StatChip value={`${(pos.favorable || {}).pct || 0}%`} count={`${(pos.favorable || {}).count || 0} cmnt`} label="Favorables" tone="pos" />
       <StatChip value={`${(pos.oppose || {}).pct || 0}%`} count={`${(pos.oppose || {}).count || 0} cmnt`} label="Opposés" tone="neg" />
@@ -1460,7 +1494,9 @@ function PsychoResult({ data, onReset, onGoToStratege, onGoToCreateur, partial =
         </Section>
       )}
 
-      {emotions.length > 0 && <Section title="Émotions détectées">
+      {emotions.length > 0 && <Section title="Émotions détectées"
+        hint={typeof db.no_emotion_pct === 'number' && db.no_emotion_pct > 0
+          ? `Parmi les commentaires qui expriment une émotion ; ${db.no_emotion_pct}% n'en expriment aucune.` : undefined}>
         <div className="gv2-psy-card gv2-psy-card--plain">
           <Donut title="Émotions exprimées" subtitle="Part des commentaires" slices={emotions.slice(0, 8).map(item => ({
             label: libelle(item.emotion), value: Math.round(item.pourcentage || item.pct || 0),
@@ -1569,7 +1605,7 @@ function PsychoResult({ data, onReset, onGoToStratege, onGoToCreateur, partial =
             <Metric label="Sentiment brut" value={ws.score_raw} hint="non pondéré (moyenne)" />
             <Metric label="Polarisation pondérée" value={wp.score} hint={wp.label} />
             <Metric label="Likes analysés" value={ws.total_likes} hint="engagement total mesuré" />
-            <Metric label="Confiance" value={fib.label_confiance} hint={fib.commentaires_analyses != null ? `${fib.commentaires_analyses} commentaires retenus` : ''} />
+            <Metric label="Confiance" value={fib.label_confiance} hint={fib.commentaires_analyses != null ? `${fib.commentaires_analyses} commentaires analysés` : ''} />
             <Metric label="Hors sujet" value={fib.pct_hors_sujet != null ? `${fib.pct_hors_sujet}%` : null} hint={`${fib.commentaires_hors_sujet || 0} écartés`} />
             <Metric label="Scepticisme" value={db.skepticism_score} hint="part de doute exprimé" />
             <Metric label="Opportunité" value={db.opportunity_score} hint="potentiel de conversion mesuré" />
@@ -1689,6 +1725,8 @@ function PsychoResult({ data, onReset, onGoToStratege, onGoToCreateur, partial =
 
       <Interpretation title="Lecture psychologique" data={interp.psychologique} />
       <Interpretation title="Lecture socio-culturelle" data={interp.socio_culturelle} />
+
+      <CourantsDePensee data={data.courants_de_pensee} />
 
       {Object.keys(psy).length > 0 && <Section
         title="La réalité intérieure"
@@ -2019,6 +2057,47 @@ function CrossAudienceView({ aud, audiences, onSwitch, onBack, synthesis, specif
   </div>;
 }
 
+/* Téléphone : la synthèse graphique d'abord, le détail complet derrière un bouton. */
+function useIsPhone() {
+  const query = '(max-width: 640px)';
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(query).matches);
+  useEffect(() => {
+    if (!window.matchMedia) return undefined;
+    const mq = window.matchMedia(query);
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  return phone;
+}
+
+function PsychoResult(props) {
+  const phone = useIsPhone();
+  const [detail, setDetail] = useState(false);
+  if (phone && !detail) return <MobileResult data={props.data} partial={props.partial} onDetail={() => setDetail(true)} onReset={props.onReset} onGoToStratege={props.onGoToStratege} />;
+  // Ordinateur : l'affichage de la maquette. Téléphone (vue détaillée) : inchangé.
+  if (!phone) return <PsychoResultDesk {...props} />;
+  return <>
+    <button type="button" className="gv2-mr-back" onClick={() => setDetail(false)}>← Synthèse</button>
+    <PsychoResultFull {...props} />
+  </>;
+}
+
+/* Problème 33 : les commentaires-preuves de la Cross Analyse n'étaient jamais affichés.
+   Le serveur précise qu'il s'agit de commentaires représentatifs de chaque audience,
+   pas d'une attribution au signal : l'écran le dit aussi. */
+export function CrossEvidence({ entry, byId }) {
+  const rows = (entry && Array.isArray(entry.representative_source_evidence) ? entry.representative_source_evidence : [])
+    .map(r => ({ aud: byId[r.source_id], c: (r.comments || []).find(c => c && c.text) }))
+    .filter(r => r.aud && r.c);
+  if (!rows.length) return null;
+  return <div className="gv2-cross-evidence">
+    <span className="gv2-psy-mono-label">Commentaires représentatifs de chaque audience (pas forcément liés à ce signal)</span>
+    {rows.map((r, i) => <blockquote key={i} style={{ '--aud': `var(--gv2-aud-${r.aud.index % 5})` }}>
+      <AudienceBadge aud={r.aud} /> « {esc(r.c.text)} »{r.c.likes ? ` · ${r.c.likes} j'aime` : ''}</blockquote>)}
+  </div>;
+}
+
 function PsychoCrossResult({ data, onReset, onNavigateAgent, onStrategeCross, onStrategeAudience, onCreateurAudience }) {
   const result = data.result || {};
   const status = data.status || '';
@@ -2158,6 +2237,7 @@ function PsychoCrossResult({ data, onReset, onNavigateAgent, onStrategeCross, on
             badge={<span className="gv2-cross-tag is-common">Mesuré dans {item.sources_count} audiences</span>}
             meter={<CrossMeter audiences={audiences} values={Object.fromEntries((item.sources || []).map(s => [s.source_id, s.weight]))} />}>
             {lecture && <p className="gv2-cross-interp">{formatInline(lecture.interpretation)}</p>}
+            <CrossEvidence entry={(result.evidence_index || {})[item.insight_id]} byId={byId} />
           </CrossRow>;
         })}
       </div>
@@ -2182,6 +2262,7 @@ function PsychoCrossResult({ data, onReset, onNavigateAgent, onStrategeCross, on
             badge={<span className="gv2-cross-tag is-own">Intensité différente</span>}
             meter={<CrossMeter audiences={audiences} values={Object.fromEntries((item.sources || []).map(s => [s.source_id, s.weight]))} />}>
             {lecture && <p className="gv2-cross-interp">{formatInline(lecture.interpretation)}</p>}
+            <CrossEvidence entry={(result.evidence_index || {})[item.insight_id]} byId={byId} />
           </CrossRow>;
         })}
         {oppositions.map((item, i) => <CrossRow key={`o${i}`} dimension="beliefs" label={item.observation || 'Positions opposées'}
@@ -2285,7 +2366,7 @@ export function PsychologueView({ workspace, onWorkspaceChange, onNavigateAgent,
   const [uploading, setUploading] = useState(false);
   const [previewCount, setPreviewCount] = useState(0);
   const [checking, setChecking] = useState(false);
-  const [statusMsg, setStatusMsg] = useState('Collez le lien d’une vidéo YouTube.');
+  const [statusMsg, setStatusMsg] = useState('');
   const [statusTone, setStatusTone] = useState('');
   const [stage, setStage] = useState('input');
   const [resultKind, setResultKind] = useState('single');
@@ -2307,6 +2388,33 @@ export function PsychologueView({ workspace, onWorkspaceChange, onNavigateAgent,
     aliveRef.current = true;
     return () => { aliveRef.current = false; };
   }, []);
+
+  // Objets 2.0 : l'analyse se termine sans attendre leur classement ; tant qu'il est « pending »,
+  // on interroge le serveur (lecture seule, aucun appel IA) et on actualise le bloc à son arrivée.
+  const ontoEnCours = result?.analysis_id && result?.ontology?.status === 'pending' ? result.analysis_id : null;
+  useEffect(() => {
+    if (!ontoEnCours) return undefined;
+    let vivant = true; let essais = 0;
+    const tic = async () => {
+      if (!vivant) return;
+      essais += 1;
+      try {
+        const response = await fetchV2(`/api/psychologue/${encodeURIComponent(ontoEnCours)}/ontologie`);
+        const payload = response.ok ? await response.json() : null;
+        const onto = payload?.ontology;
+        if (vivant && onto && onto.status !== 'pending') {
+          setResult((r) => (r && r.analysis_id === ontoEnCours
+            ? { ...r, ontology: onto, ...(payload.comment_index ? { comment_index: payload.comment_index } : {}) } : r));
+          return;
+        }
+      } catch (_) { /* réseau : on réessaie au prochain tour */ }
+      if (vivant && essais < ONTO_MAX_ESSAIS) setTimeout(tic, ONTO_INTERVALLE_MS);
+      else if (vivant) setResult((r) => (r && r.analysis_id === ontoEnCours && r.ontology?.status === 'pending'
+        ? { ...r, ontology: { ...r.ontology, status: 'unavailable', reason: 'Le classement des sujets et des douleurs n’est pas arrivé à temps. Rouvrez l’analyse plus tard.' } } : r));
+    };
+    const t = setTimeout(tic, ONTO_INTERVALLE_MS);
+    return () => { vivant = false; clearTimeout(t); };
+  }, [ontoEnCours]);
 
   const [crossMode, setCrossMode] = useState(false);
   const [crossSources, setCrossSources] = useState([]);
@@ -2551,7 +2659,7 @@ export function PsychologueView({ workspace, onWorkspaceChange, onNavigateAgent,
     setStatusTone('');
     setStatusMsg(next
       ? 'Ajoutez 2 à 5 audiences YouTube pour comparer leurs conversations.'
-      : 'Collez le lien d’une vidéo YouTube.');
+      : '');
   }
 
   async function uploadFile(picked, forcedColumn = null) {
@@ -2717,7 +2825,7 @@ export function PsychologueView({ workspace, onWorkspaceChange, onNavigateAgent,
     setStage('input'); setResult(null); setPartialMode(false); setCrossResult(null); setErrorMsg('');
     setUrl(''); setManualText(''); setPreviewCount(0);
     setTab('link'); setPlatform('youtube'); setFile(null); setUploading(false);
-    setStatusMsg('Collez le lien d’une vidéo YouTube.'); setStatusTone('');
+    setStatusMsg(''); setStatusTone('');
     setCrossMode(false); setCrossSources([]);
   }
 
@@ -2831,3 +2939,10 @@ export function PsychologueView({ workspace, onWorkspaceChange, onNavigateAgent,
 
   return <div className="gv2-psy-view">{content}</div>;
 }
+
+/* Briques partagées avec l'affichage ordinateur (PsychoResultDesk.jsx). */
+export {
+  esc, formatInline, itemText, libelle, citation, motLexical, personaPhotoUrl,
+  syntheseEnTexte, personaEnTexte, texteSynthese, CopyButton,
+  ANCRAGE, LIVRABLES, GRILLE, TRANSFORMATION_PHASES, PSY_SENS, PSY_RAPPORTS, PREUVES_STATISTIQUES,
+};
