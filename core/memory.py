@@ -38,6 +38,19 @@ import datetime
 from api import db as _db
 
 SIMILARITY_THRESHOLD  = 35
+
+# Le retour terrain arrive sous plusieurs vocabulaires (boutons de l'historique
+# des stratégies : « fonctionne » / « sans_resultat »). Les patterns ne lisent
+# que « positif » / « negatif » : tout est traduit ici, en un seul endroit.
+_RESULTAT_NORMALISE = {
+    'positif': 'positif', 'fonctionne': 'positif',
+    'negatif': 'negatif', 'sans_resultat': 'negatif',
+}
+
+
+def normaliser_resultat(valeur):
+    """'fonctionne' → 'positif', 'sans_resultat' → 'negatif' ; inconnu ou vide → ''."""
+    return _RESULTAT_NORMALISE.get(str(valeur or '').strip().lower(), '')
 MIN_CASES_FOR_PATTERN = 2
 
 _STOPWORDS = {
@@ -122,7 +135,9 @@ class GabrielMemory:
             'fru_keywords':        self._keywords(fru_text),
             'motiv_keywords':      self._keywords(motiv_text),
             'positionnement':      pos.lower().strip() if pos else '',
-            'objectif_business':   ((business_context or {}).get('objectif_principal', '') or '').lower().strip(),
+            # 'objectif_principal' : ancien profil ; 'objective' : Entretien stratégique V1.1.
+            'objectif_business':   str((business_context or {}).get('objectif_principal')
+                                       or (business_context or {}).get('objective') or '').lower().strip(),
         }
 
     def _jaccard(self, a, b):
@@ -257,11 +272,11 @@ class GabrielMemory:
         payload = {
             'pertinente':    feedback.get('pertinente', ''),
             'va_appliquer':  feedback.get('va_appliquer', ''),
-            'resultat':      feedback.get('resultat', ''),
+            'resultat':      normaliser_resultat(feedback.get('resultat') or feedback.get('result_observed')),
             'comment':       feedback.get('comment', ''),
             'date_feedback': datetime.datetime.now().strftime('%Y-%m-%d'),
         }
-        ok = _db.update_memory_case_field(analysis_id, 'feedback', payload)
+        ok = _db.update_memory_case_field(analysis_id, 'feedback', payload, user_id=self.user_id)
         for case in self.cases:
             if case['case_id'] == analysis_id:
                 case['feedback'] = payload
@@ -269,7 +284,7 @@ class GabrielMemory:
         return ok
 
     def record_satisfaction(self, analysis_id, satisfaction):
-        ok = _db.update_memory_case_field(analysis_id, 'satisfaction', satisfaction)
+        ok = _db.update_memory_case_field(analysis_id, 'satisfaction', satisfaction, user_id=self.user_id)
         for case in self.cases:
             if case['case_id'] == analysis_id:
                 case['satisfaction'] = satisfaction
@@ -277,7 +292,7 @@ class GabrielMemory:
         return ok
 
     def record_performance(self, analysis_id, performance):
-        ok = _db.update_memory_case_field(analysis_id, 'performance', performance)
+        ok = _db.update_memory_case_field(analysis_id, 'performance', performance, user_id=self.user_id)
         for case in self.cases:
             if case['case_id'] == analysis_id:
                 case['performance'] = performance

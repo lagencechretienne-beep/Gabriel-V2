@@ -101,7 +101,8 @@ _TAG_KEYS = {"signaux_mesures", "signaux"}
 # Clés qui contiennent des données (listes de mots, formules), pas des phrases.
 _SKIP_KEYS = {"top_tokens", "top_tfidf", "top_bigrams", "top_words", "keywords",
               "formule", "cluster_summary", "video_id", "url", "thumbnail_url",
-              "id", "analysis_id", "strategy_id", "job_id", "user_id", "token"}
+              "id", "analysis_id", "strategy_id", "job_id", "user_id", "token",
+              "comment_index"}  # texte exact des commentaires : preuve, jamais réécrite
 
 
 def clean_analysis(obj, _key=None):

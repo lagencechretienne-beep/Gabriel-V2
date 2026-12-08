@@ -2,7 +2,9 @@
   "id": "SOC-002",
   "title": "Conformisme et pression sociale",
   "domain": "psychologie_sociale",
-  "source_files": ["009_principles_of_social_psychology.md", "012_group_psychology_and_the_analysis_of_the_ego.md"],
+  "source_files": [
+    "012_group_psychology_and_the_analysis_of_the_ego.md"
+  ],
   "concept": "Conformisme et pression sociale",
   "definition": "Le conformisme est la tendance à modifier ses opinions, jugements ou comportements pour s'aligner sur la norme du groupe, même en l'absence de pression explicite. Asch (1951) a démontré que 75% des individus se conforment au groupe au moins une fois, même quand la réponse collective est objectivement fausse. Le conformisme est maximal quand le groupe est unanime, l'individu est incertain, et le sujet est ambigu. La présence d'un seul dissident suffit à réduire drastiquement le conformisme.",
   "use_when": [

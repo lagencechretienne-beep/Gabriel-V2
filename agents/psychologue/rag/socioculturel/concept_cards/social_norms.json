@@ -2,7 +2,9 @@
   "id": "SOC-001",
   "title": "Normes sociales",
   "domain": "sociologie_normes",
-  "source_files": ["020_introduction_to_sociology_3e.md", "009_principles_of_social_psychology.md"],
+  "source_files": [
+    "020_introduction_to_sociology_3e.md"
+  ],
   "concept": "Normes sociales",
   "definition": "Les normes sociales sont des règles implicites ou explicites qui définissent ce qui est acceptable, désirable ou obligatoire dans un groupe social donné. Elles sont maintenues par des sanctions sociales (approbation/désapprobation) et sont souvent non conscientes. Les normes descriptives (ce que les gens font) et les normes injonctives (ce que les gens approuvent) peuvent être contradictoires. La transgression d'une norme génère une sanction sociale (commentaires négatifs, ostracisme).",
   "use_when": [

@@ -198,7 +198,7 @@ def test_analyze_creates_job_100_comments(monkeypatch, funded_credit_store):
     # 100 commentaires — la promesse produit minimum
     comments = '\n'.join(f'Commentaire numéro {i} vraiment intéressant' for i in range(100))
 
-    def fake_run_psycho(self, comments, video_context='', title='', progress_cb=None, partial_cb=None):
+    def fake_run_psycho(self, comments, video_context='', title='', progress_cb=None, partial_cb=None, brain_context=''):
         if progress_cb:
             progress_cb('nlp', 5)
             progress_cb('llm_principal', 40)
@@ -237,7 +237,7 @@ def test_analyze_creates_job_100_comments(monkeypatch, funded_credit_store):
 def test_progress_cb_updates_job(monkeypatch, funded_credit_store):
     captured = {}
 
-    def fake_run_psycho(self, comments, video_context='', title='', progress_cb=None, partial_cb=None):
+    def fake_run_psycho(self, comments, video_context='', title='', progress_cb=None, partial_cb=None, brain_context=''):
         if progress_cb:
             progress_cb('rag', 30)
         # Capturer l'état du job au moment du callback
@@ -295,7 +295,7 @@ def test_status_running_exposes_partial():
 def test_partial_cb_updates_job(monkeypatch, funded_credit_store):
     captured = {}
 
-    def fake_run_psycho(self, comments, video_context='', title='', progress_cb=None, partial_cb=None):
+    def fake_run_psycho(self, comments, video_context='', title='', progress_cb=None, partial_cb=None, brain_context=''):
         if partial_cb:
             partial_cb('dashboard', {'dashboard': {'dominant_emotion': 'joie'}, 'meta': {}})
             for jid, j in _app._jobs.items():

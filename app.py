@@ -1225,6 +1225,13 @@ def analyze():
         _content          = content
         _video_description = video_info.get('description', '')
 
+        # Problème 21 : le profil métier de l'utilisateur (le sien seulement) accompagne l'analyse.
+        try:
+            _brain_context = _format_brain_context(_get_user_profile(uid)) if uid else ""
+        except Exception as _exc:
+            print(f"[JOB] profil métier indisponible (non bloquant) : {_exc}")
+            _brain_context = ""
+
         def _run_analysis():
             def _on_progress(step, pct):
                 """Callback appelé aux étapes clés — met à jour mémoire + DB (heartbeat)."""
@@ -1236,11 +1243,29 @@ def analyze():
                     _db.update_job(job_id, user_id=uid, status='running',
                                    progress=pct, step=step)
 
+            _onto_etat = {'bloc': None, 'enregistre': False}
+            _onto_lock = threading.Lock()
+            _ONTOLOGIES_EN_COURS[analysis_id] = uid
+
             def _on_partial(key, data):
                 """Callback appelé dès qu'un bloc de résultat (dashboard/personas/
                 interpretation) est prêt — permet l'affichage progressif côté frontend.
                 Uniquement en mémoire (pas persisté en DB) : si le serveur redémarre
-                pendant l'analyse, le job est de toute façon marqué 'interrupted'."""
+                pendant l'analyse, le job est de toute façon marqué 'interrupted'.
+                Exception : 'ontology' (objets 2.0) peut arriver APRÈS la fin de l'analyse ;
+                il complète alors l'analyse enregistrée."""
+                if key == 'ontology':
+                    bloc = clean_analysis(data)
+                    with _onto_lock:
+                        if _onto_etat['enregistre']:
+                            _db.merge_analysis_result(analysis_id, bloc, uid)
+                            if analysis_id in _psycho_cache:
+                                _psycho_cache[analysis_id]['psycho'].update(bloc)
+                        else:
+                            _onto_etat['bloc'] = bloc
+                    _ONTOLOGIES_EN_COURS.pop(analysis_id, None)
+                    print(f"[JOB] ontologie {bloc.get('ontology', {}).get('status')} analysis_id={analysis_id}")
+                    return
                 if job_id not in _jobs:
                     return
                 payload = data
@@ -1267,7 +1292,8 @@ def analyze():
                 result = gabriel.run_psycho(_comments, _video_context,
                                             title=_video_title,
                                             progress_cb=_on_progress,
-                                            partial_cb=_on_partial)
+                                            partial_cb=_on_partial,
+                                            brain_context=_brain_context)
                 print(f"[PSYCHO_TIMING] analyze_comments_total={(result.get('_timing') or {}).get('total')}s")
                 result = clean_analysis(result)  # traduit le jargon technique en français courant
 
@@ -1303,7 +1329,15 @@ def analyze():
                     'full_result':     result,
                 }
                 _t_save = time.perf_counter()
-                _db.save_analysis(entry, uid, folder_id=folder_id)
+                # Le verrou garantit que le classement 2.0, s'il arrive pendant l'enregistrement,
+                # est soit inclus ici, soit ajouté juste après — jamais perdu.
+                with _onto_lock:
+                    if _onto_etat['bloc']:
+                        result.update(_onto_etat['bloc'])
+                    _db.save_analysis(entry, uid, folder_id=folder_id)
+                    _onto_etat['enregistre'] = True
+                if (result.get('ontology') or {}).get('status') != 'pending':
+                    _ONTOLOGIES_EN_COURS.pop(analysis_id, None)
                 if folder_id:
                     _db.update_folder(folder_id, uid,
                                       analysis_id=analysis_id,
@@ -1329,6 +1363,7 @@ def analyze():
                 import traceback; traceback.print_exc()
                 _step = (_jobs.get(job_id) or {}).get('step', 'inconnu')
                 print(f"[ANALYZE_ERROR] step={_step} job_id={job_id} error={exc}")
+                _ONTOLOGIES_EN_COURS.pop(analysis_id, None)
                 safe_log_event('analyze_job_error', user_id=uid, error=exc)
                 if job_id in _jobs:
                     _jobs[job_id]['status'] = 'error'
@@ -2061,6 +2096,32 @@ def job_status(job_id):
     return jsonify({'status': 'not_found', 'error': 'Job introuvable ou expiré'}), 404
 
 
+def _audience_for_memory(psycho_data, profile, folder_id, uid):
+    """Audience servant d'empreinte à la mémoire stratégique (flux Entretien stratégique).
+
+    Ce flux n'a souvent qu'un résumé texte du Psychologue : l'empreinte était
+    alors presque vide et le cas ne ressemblait jamais à aucun autre. On prend
+    d'abord le vrai rapport du Psychologue rattaché au dossier ; sinon, la
+    transformation visée pour le client (Entretien) et le résumé texte.
+    Sert uniquement à la mémoire : ce que reçoit le Stratège ne change pas.
+    """
+    if folder_id and uid:
+        try:
+            rapport = _orchestrator_load_context(folder_id, uid, ('psychologue',)).get('psycho_data') or {}
+        except Exception as e:
+            safe_log_event('memory_audience_load_error', user_id=uid, error=e)
+            rapport = {}
+        if rapport:
+            return rapport
+    profile = profile or {}
+    transformation = ' '.join(str(profile.get(k) or '') for k in ('client_transformation', 'target')).strip()
+    resume = str(((psycho_data or {}).get('brief') or {}).get('insight') or '')
+    if not (transformation or resume):
+        return psycho_data or {}
+    return {**(psycho_data or {}),
+            'aspirations': {'transformation_visee': transformation, 'ce_qu_ils_veulent_devenir': resume}}
+
+
 @app.route('/api/v2/agents/stratege/generate', methods=['POST'])
 @app.route('/strategize', methods=['POST'])
 @login_required_api
@@ -2136,8 +2197,9 @@ def strategize():
             # que c'est désormais le chemin principal de génération de
             # stratégie. Symétrique au flux classique ci-dessous.
             user_mem = GabrielMemory(uid)
-            memory_context = user_mem.get_memory_context(psycho_data, effective_profile, user_id=uid)
-            memory_summary = user_mem.get_similar_summary(psycho_data, effective_profile, user_id=uid)
+            memory_psycho = _audience_for_memory(psycho_data, effective_profile, folder_id_strat, uid)
+            memory_context = user_mem.get_memory_context(memory_psycho, effective_profile, user_id=uid)
+            memory_summary = user_mem.get_similar_summary(memory_psycho, effective_profile, user_id=uid)
 
             result   = gabriel.run_stratege(psycho_data, brain_context, memory_context=memory_context)
             strategie = result.get('strategie', {})
@@ -2151,7 +2213,7 @@ def strategize():
             # frontend et déjà la clé naturelle si un jour ce flux gagne, lui
             # aussi, un feedback post-génération.
             if strategy_id:
-                user_mem.add_case(strategy_id, psycho_data, strategie, effective_profile, user_id=uid)
+                user_mem.add_case(strategy_id, memory_psycho, strategie, effective_profile, user_id=uid)
             if uid:
                 _deduct_legacy_credits(uid, _cost_stratege, reason='stratege_cb')
             return jsonify({**strategie, 'success': True, 'strategy_id': strategy_id, 'memory': memory_summary})
@@ -3159,7 +3221,11 @@ def feedback():
         'usefulness':         str(data.get('usefulness') or data.get('pertinente') or ''),
     }
 
-    ok_mem = GabrielMemory(uid).record_feedback(analysis_id, fb) if analysis_id else False
+    # Le cas mémoire est indexé par analysis_id (flux classique) ou par
+    # strategy_id (Entretien stratégique, sans analyse en amont) : on essaie
+    # les deux pour que le retour terrain atteigne toujours son cas.
+    _mem = GabrielMemory(uid)
+    ok_mem = any(_mem.record_feedback(case_id, fb) for case_id in (analysis_id, strategy_id) if case_id)
     ok_db  = _db.save_feedback(fb, user_id=uid, analysis_id=analysis_id, strategy_id=strategy_id)
     safe_log_event('feedback_received', user_id=uid, metadata={
         'has_strategy_id': bool(strategy_id),
@@ -3299,6 +3365,61 @@ def feedback_preferences():
         return jsonify({'success': ok, 'message': 'Préférences enregistrées.'})
     except Exception:
         return jsonify(_ERR_INTERNAL), 500
+
+
+# analysis_id → user_id des classements 2.0 encore en vol (en mémoire : un redémarrage les perd).
+_ONTOLOGIES_EN_COURS = {}
+
+
+@app.route('/api/psychologue/<analysis_id>/ontologie', methods=['GET'])
+@login_required
+def ontologie_analyse(analysis_id):
+    """Lecture seule du bloc 2.0 d'une analyse : l'écran l'interroge tant qu'il est « pending »."""
+    uid = (current_user() or {}).get('user_id')
+    cache = _psycho_cache.get(analysis_id) or {}
+    full = cache.get('psycho') if cache.get('user_id') == uid else None
+    if full is None:
+        entry = _db.get_analysis_by_id(analysis_id, uid)
+        full = (entry or {}).get('full_result') or ((entry or {}).get('data') or {}).get('full_result')
+    if not full:
+        return jsonify({'success': False, 'error': 'Analyse introuvable'}), 404
+    onto = full.get('ontology')
+    if not onto:
+        return jsonify({'success': True, 'ontology': None})
+    if onto.get('status') == 'pending' and analysis_id not in _ONTOLOGIES_EN_COURS:
+        # Classement perdu (serveur redémarré) : on le dit au lieu de laisser « en cours » pour toujours.
+        onto = {**onto, 'status': 'unavailable', 'reason': "Le classement a été interrompu (serveur redémarré). Relancez l'analyse pour l'obtenir."}
+    return jsonify({'success': True, 'ontology': onto,
+                    'comment_index': full.get('comment_index') if onto.get('status') == 'complete' else None})
+
+
+@app.route('/api/psychologue/<analysis_id>/objets/<object_id>', methods=['GET'])
+@login_required
+def explorer_objet_analytique(analysis_id, object_id):
+    """Lecture seule d'un objet analytique (schéma 2.0) et de ses commentaires sources, paginés.
+    Aucun appel IA : on relit l'analyse enregistrée de l'utilisateur connecté."""
+    uid   = (current_user() or {}).get('user_id')
+    entry = _db.get_analysis_by_id(analysis_id, uid)
+    full  = (entry or {}).get('full_result') or ((entry or {}).get('data') or {}).get('full_result') or {}
+    if not full:
+        return jsonify({'success': False, 'error': 'Analyse introuvable'}), 404
+    onto = full.get('ontology')
+    if not onto:
+        return jsonify({'success': False, 'error': 'Analyse antérieure aux objets analytiques',
+                        'schema_version': None}), 404
+    obj = next((o for o in onto.get('objects') or [] if o.get('object_id') == object_id), None)
+    if not obj:
+        return jsonify({'success': False, 'error': 'Objet introuvable'}), 404
+    try:
+        page = max(1, int(request.args.get('page', 1)))
+        per  = min(50, max(1, int(request.args.get('per_page', 20))))
+    except ValueError:
+        return jsonify({'success': False, 'error': 'Pagination invalide'}), 400
+    par_id = {c.get('id'): c for c in full.get('comment_index') or []}
+    ids = (obj.get('evidence') or {}).get('comment_ids') or []
+    tranche = [par_id[i] for i in ids[(page - 1) * per: page * per] if i in par_id]
+    return jsonify({'success': True, 'schema_version': onto.get('schema_version'), 'object': obj,
+                    'comments': tranche, 'page': page, 'per_page': per, 'total': len(ids)})
 
 
 @app.route('/history/<analysis_id>/load', methods=['GET'])

@@ -2,7 +2,10 @@
   "id": "SOC-005",
   "title": "Polarisation de groupe",
   "domain": "psychologie_sociale",
-  "source_files": ["009_principles_of_social_psychology.md", "010_the_crowd_a_study_of_the_popular_mind.md", "011_psychologie_des_foules.md"],
+  "source_files": [
+    "010_the_crowd_a_study_of_the_popular_mind.md",
+    "011_psychologie_des_foules.md"
+  ],
   "concept": "Polarisation de groupe",
   "definition": "La polarisation de groupe (Moscovici & Zavalloni 1969) est le phénomène par lequel la délibération au sein d'un groupe homogène amplifie les positions initiales vers des extrêmes. Sunstein (2001) montre que les chambres d'écho numériques accélèrent ce phénomène. Le mécanisme : échanges d'arguments dans un seul sens + dynamiques de statut (prouver qu'on est plus radical = plus d'appartenance). Le résultat : des positions plus extrêmes que la moyenne initiale des membres.",
   "use_when": [

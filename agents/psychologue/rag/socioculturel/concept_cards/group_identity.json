@@ -2,7 +2,9 @@
   "id": "SOC-003",
   "title": "Identité de groupe",
   "domain": "psychologie_sociale",
-  "source_files": ["009_principles_of_social_psychology.md", "020_introduction_to_sociology_3e.md"],
+  "source_files": [
+    "020_introduction_to_sociology_3e.md"
+  ],
   "concept": "Identité de groupe",
   "definition": "L'identité sociale (Tajfel & Turner 1979) est la partie de l'estime de soi qui vient de l'appartenance à un groupe. Les individus catégorisent le monde en 'nous' (ingroup) et 'eux' (outgroup), favorisent l'ingroup et dévalorisent l'outgroup. Cette dynamique génère cohésion interne et rejet externe. Plus l'identité de groupe est saillante, plus ces mécanismes sont intenses. Le créateur de contenu est perçu comme appartenant à un groupe — ou en est exclu.",
   "use_when": [

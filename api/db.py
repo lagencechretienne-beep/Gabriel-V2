@@ -920,6 +920,32 @@ def get_job(job_id, user_id=None):
         return None
 
 
+def merge_analysis_result(analysis_id, patch, user_id=None):
+    """Ajoute des clés au résultat enregistré d'une analyse (enrichissement arrivé après l'enregistrement,
+    ex. les objets analytiques 2.0). Ne touche qu'aux clés du patch. Renvoie True si l'analyse a été trouvée."""
+    if _supabase and user_id and analysis_id:
+        try:
+            res = (_supabase.table(_T_ANALYSES).select('result_data')
+                   .eq('analysis_id', analysis_id).eq('user_id', user_id).limit(1).execute())
+            rows = res.data or []
+            if rows:
+                merged = {**(rows[0].get('result_data') or {}), **patch}
+                _supabase.table(_T_ANALYSES).update({'result_data': merged})\
+                    .eq('analysis_id', analysis_id).eq('user_id', user_id).execute()
+                return True
+            return False
+        except Exception as e:
+            print(f'[DB] merge_analysis_result error: {e}')
+
+    history = _load_json_history()
+    for e in history:
+        if e.get('analysis_id') == analysis_id and _owned_by(e.get('user_id'), user_id):
+            e['full_result'] = {**(e.get('full_result') or {}), **patch}
+            _write_json_history(history)
+            return True
+    return False
+
+
 def update_analysis_strategy(analysis_id, strategy_result, strategy_id=None, user_id=None):
     """Attache le résultat stratégique à une analyse existante."""
     if _supabase and user_id and analysis_id:
@@ -2268,17 +2294,22 @@ def upsert_memory_case(case_row):
         return False
 
 
-def update_memory_case_field(case_id, field, value):
+def update_memory_case_field(case_id, field, value, user_id=None):
     """Met à jour un seul champ (feedback, satisfaction ou performance) d'un
-    cas déjà enregistré, sans re-écrire tout le reste."""
+    cas déjà enregistré, sans re-écrire tout le reste. Avec ``user_id``, seul
+    un cas de ce compte peut être modifié (un identifiant deviné ne suffit pas
+    à écrire dans la mémoire d'un autre compte)."""
     if not (_supabase and case_id and field):
         return False
     try:
-        res = (
+        query = (
             _supabase.table(_T_MEMORY_CASES)
             .update({field: value, 'updated_at': datetime.datetime.now().isoformat()})
-            .eq('case_id', case_id).execute()
+            .eq('case_id', case_id)
         )
+        if user_id and user_id != 'global':
+            query = query.eq('user_id', user_id)
+        res = query.execute()
         return bool(res.data)
     except Exception as e:
         print(f'[DB] update_memory_case_field error: {e}')

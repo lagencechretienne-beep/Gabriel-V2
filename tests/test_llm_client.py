@@ -430,3 +430,62 @@ def test_une_erreur_metier_n_est_pas_reessayee_comme_une_coupure(monkeypatch):
     except ValueError:
         pass
     assert len(appels) == 1
+
+
+def test_reponse_coupee_redemandee_une_fois_avec_plus_de_place():
+    """Problème 16 : un JSON coupé est redemandé une fois avec 1,6 × plus de place."""
+    coupee = LLMResponse(text='{"a": [1, 2', model="m", finish_reason="length")
+    entiere = LLMResponse(text='{"a": [1, 2]}', model="m", finish_reason="stop")
+    fake = FakeProvider(responses=[coupee, entiere])
+    policy = RetryPolicy(max_attempts=3, base_delay=0, max_delay=0)
+    result = complete("p", provider=fake, retry=policy, throttled=False, max_tokens=1000, json_mode=True)
+    assert result.text == '{"a": [1, 2]}'
+    assert [c["max_tokens"] for c in fake.calls] == [1000, 1600]
+
+
+def test_reponse_coupee_rendue_telle_quelle_apres_une_rallonge():
+    coupee = LLMResponse(text='{"a"', model="m", finish_reason="length")
+    fake = FakeProvider(responses=[coupee, coupee, coupee])
+    policy = RetryPolicy(max_attempts=3, base_delay=0, max_delay=0)
+    result = complete("p", provider=fake, retry=policy, throttled=False, max_tokens=1000, json_mode=True)
+    assert result.truncated and len(fake.calls) == 2
+
+
+# ── Limite de débit annoncée par le fournisseur (mesurée le 6/12/2026 : 2 requêtes/minute) ──
+
+class _Resp429:
+    headers = {"x-ratelimit-limit-req-minute": "2"}
+
+
+class _Err429(Exception):
+    status_code = 429
+    raw_response = _Resp429()
+
+
+def test_un_429_apprend_la_limite_et_espace_les_lancements(monkeypatch):
+    from core import llm_client as lc
+    monkeypatch.setattr(lc, "_learned_interval", [0.0])
+    monkeypatch.setattr(lc.time, "sleep", lambda s: None)
+    fake = FakeProvider(responses=[LLMResponse(text="ok", model="m")], errors=[_Err429(), None])
+    assert complete("p", provider=fake, retry=RetryPolicy(max_attempts=3, base_delay=0)).text == "ok"
+    assert lc._learned_interval[0] == pytest.approx(31.5)  # 60 / 2 + 1,5 s de marge
+
+
+def test_sans_en_tete_on_garde_le_comportement_actuel():
+    from core import llm_client as lc
+    class Sans:
+        status_code = 429
+    avant = list(lc._learned_interval)
+    assert lc._apprendre_limite_debit(Sans()) == avant[0]
+
+
+def test_limite_connue_par_reglage_espace_des_le_premier_appel(monkeypatch):
+    import importlib
+    from core import llm_client as lc
+    monkeypatch.setenv("MISTRAL_REQ_PER_MIN", "2")
+    try:
+        neuf = importlib.reload(lc)
+        assert neuf._learned_interval[0] == pytest.approx(31.5)
+    finally:
+        monkeypatch.delenv("MISTRAL_REQ_PER_MIN")
+        importlib.reload(lc)

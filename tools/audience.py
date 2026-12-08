@@ -24,9 +24,9 @@ def _score_comments(comments, nlp_data=None, title=""):
     return score_comments_math(comments, nlp_data, title)
 
 
-def _compute_kpis(comments, scores, title=""):
+def _compute_kpis(comments, scores, title="", scored=None, nlp_data=None):
     from core.analyzer import calculate_math_kpis
-    kpis, distribution = calculate_math_kpis(comments, scores, title)
+    kpis, distribution = calculate_math_kpis(comments, scores, title, scored=scored, nlp_data=nlp_data)
     # La fonction historique rend un tuple. Un outil doit rendre une valeur
     # nommée : un tuple oblige l'appelant à connaître l'ordre des éléments,
     # ce qu'un plan généré ne peut pas deviner.
@@ -43,7 +43,7 @@ score_comments = registry.register(FunctionTool(
         id="audience.score_comments",
         name="Scoring des commentaires",
         description=(
-            "Note chaque commentaire (sentiment VADER pondéré par la pertinence "
+            "Note chaque commentaire (ton français, VADER pour l'anglais, pondéré par la pertinence "
             "sémantique et les likes) et lui attache émotion, posture et signaux "
             "marketing détectés. Aucun appel de modèle."
         ),
@@ -75,6 +75,8 @@ compute_kpis = registry.register(FunctionTool(
             ToolInput("comments", "Liste de commentaires bruts"),
             ToolInput("scores", "Scores numériques issus du scoring"),
             ToolInput("title", "Titre du contenu analysé", required=False),
+            ToolInput("scored", "Commentaires notés (spam, position, pertinence)", required=False),
+            ToolInput("nlp_data", "Signaux NLP (mode de pertinence)", required=False),
         ),
         output="{kpis, distribution} — six KPIs avec formule, et répartition en cinq paliers",
         deterministic=True,

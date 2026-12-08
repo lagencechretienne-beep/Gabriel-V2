@@ -212,7 +212,7 @@ def test_cross_reuse_gives_each_session_its_own_identity_and_does_not_rebill_cac
 
     llm_calls = []
 
-    def fake_run_psycho(self, comments, video_context='', title='', progress_cb=None, partial_cb=None):
+    def fake_run_psycho(self, comments, video_context='', title='', progress_cb=None, partial_cb=None, brain_context=''):
         llm_calls.append(title)
         return {
             'meta': {'total_commentaires': len(comments), 'commentaires_analyses': len(comments)},

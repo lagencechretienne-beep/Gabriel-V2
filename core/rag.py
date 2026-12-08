@@ -524,6 +524,25 @@ def reload(agent: str):
 
 # ── Recherche sémantique ──────────────────────────────────────────────────────
 
+_MARQUEURS_BRUIT = re.compile(
+    r"(isbn|copyright|all rights reserved|tous droits réservés|creative commons|library of congress|"
+    r"table of contents|table des matières|bccampus|how to access and use this textbook|\[cntr\]|"
+    r"end of the project gutenberg|licensed under)", re.I)
+
+
+def extrait_bruite(text: str) -> bool:
+    """Problème 26 (6/12/2026) : sommaires, licences, index de fin de livre et
+    en-têtes de fichier remontaient comme « extraits de livres ». Règles volontairement
+    strictes (mesuré : ~1,4 % des extraits de livres écartés) ; appliquées à la
+    recherche pour ne pas forcer la reconstruction des index."""
+    t = text or ""
+    if t.lstrip().startswith("# Extraits pertinents") or 'author: "' in t[:600]:
+        return True
+    index = len(re.findall(r"\b[A-Za-z][a-z]+[,:]? (?:[A-Za-z][a-z]+, )?\d{1,4}(?:-\d{1,4})?[,;.]", t))
+    sommaire = len(re.findall(r"\bchapter \d+", t, re.I)) + t.count("......")
+    return len(_MARQUEURS_BRUIT.findall(t)) >= 2 or index >= 15 or sommaire >= 3
+
+
 def search(query: str, agent: str, top_k: int = 4) -> List[Dict]:
     """
     Retourne les top_k chunks les plus pertinents pour la requête.
@@ -557,7 +576,8 @@ def search(query: str, agent: str, top_k: int = 4) -> List[Dict]:
         norms  = np.linalg.norm(embeddings, axis=1, keepdims=True)
         q_norm = np.linalg.norm(q_emb)
         sims   = (embeddings @ q_emb.T).flatten() / (norms.flatten() * q_norm + 1e-9)
-        top_idx = np.argsort(sims)[::-1][:top_k]
+        ordre = np.argsort(sims)[::-1]
+        top_idx = [i for i in ordre[:top_k * 4] if not extrait_bruite(chunks[i]["text"])][:top_k]
         return [
             {"text": chunks[i]["text"], "source": chunks[i]["source"], "score": float(sims[i])}
             for i in top_idx
@@ -619,15 +639,18 @@ def search_filtered(query: str, agent: str, sources: List[str], top_k: int = 4) 
         ) from exc
 
 
-def format_context(results: List[Dict], max_chars: int = 1800) -> str:
-    """Formate les résultats RAG pour injection dans un prompt."""
+def format_context(results: List[Dict], max_chars: int = 1800, crochets: bool = True) -> str:
+    """Formate les résultats RAG pour injection dans un prompt.
+
+    ``crochets=False`` : l'étiquette de source n'a pas la forme « [identifiant] » réservée aux cartes
+    de concept (mesuré le 6/12/2026 : l'IA citait « [001_codes_culturels] » comme une carte)."""
     if not results:
         return ""
     parts = []
     total = 0
     for r in results:
         snippet = r["text"][:600]
-        entry = f"[{r['source']}]\n{snippet}"
+        entry = (f"[{r['source']}]" if crochets else f"Extrait de livre ({r['source']})") + f"\n{snippet}"
         if total + len(entry) > max_chars:
             break
         parts.append(entry)
@@ -685,8 +708,42 @@ def filter_concept_cards_by_triggers(
     return scored[:max_cards]
 
 
+def load_router_rules(rag_name: str) -> Dict:
+    """Règles de routage d'un RAG spécialisé (router_rules.json), {} si absentes."""
+    path = _AGENTS_DIR / "psychologue" / "rag" / rag_name / "router_rules.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def select_cards_by_router(cards: List[Dict], router: Dict, etats: List[str], max_cards: int = 4) -> List[Dict]:
+    """Problème 23 (6/12/2026) : router_rules.json n'était jamais lu.
+    Chaque situation mesurée (``etats``, ex. « frustration_elevee ») donne des points
+    aux cartes que la règle associe à cette situation (3, 2, 1 selon le rang) ;
+    à égalité, les cartes prioritaires de la règle passent devant."""
+    mapping = router.get("dashboard_signal_mapping") or {}
+    prioritaires = router.get("priority_cards") or []
+    points: Dict[str, int] = {}
+    for etat in etats:
+        for rang, cid in enumerate(mapping.get(etat, [])[:3]):
+            points[cid] = points.get(cid, 0) + 3 - rang
+    def cle(card):
+        cid = card.get("id")
+        prio = prioritaires.index(cid) if cid in prioritaires else len(prioritaires)
+        return (-points.get(cid, 0), prio)
+    return sorted(cards, key=cle)[:max_cards]
+
+
+def _premiers(valeur, n=2, longueur=160):
+    items = valeur if isinstance(valeur, list) else [valeur] if valeur else []
+    return [str(x)[:longueur] for x in items[:n] if x]
+
+
 def format_concept_cards_context(cards: List[Dict], max_chars: int = 2000) -> str:
-    """Formate les cartes de concept pour injection dans un prompt LLM."""
+    """Formate les cartes de concept pour injection dans un prompt LLM.
+    Problème 24 : la carte partait sans définition, sans ce qu'il faut observer et
+    sans mises en garde ; l'IA appliquait la règle sans savoir quand elle ne vaut pas."""
     if not cards:
         return ""
     parts = []
@@ -694,11 +751,20 @@ def format_concept_cards_context(cards: List[Dict], max_chars: int = 2000) -> st
     for card in cards:
         cid   = card.get("id", "?")
         title = card.get("title", card.get("concept", ""))
-        rule  = card.get("interpretation_rule", "")
-        guide = card.get("output_guidance", "")
-        entry = f"[{cid}] {title}\n{rule}"
-        if guide:
-            entry += f"\n→ {guide}"
+        lignes = [f"[{cid}] {title}"]
+        if card.get("definition"):
+            lignes.append(f"Définition : {str(card['definition'])[:260]}")
+        if card.get("interpretation_rule"):
+            lignes.append(str(card["interpretation_rule"]))
+        observer = _premiers(card.get("what_to_observe"))
+        if observer:
+            lignes.append("À vérifier dans les commentaires : " + " ; ".join(observer))
+        garde = _premiers(card.get("warnings")) + _premiers(card.get("avoid"), 1)
+        if garde:
+            lignes.append("Attention : " + " ; ".join(garde))
+        if card.get("output_guidance"):
+            lignes.append(f"→ {card['output_guidance']}")
+        entry = "\n".join(lignes)
         if total + len(entry) > max_chars:
             break
         parts.append(entry)

@@ -168,6 +168,35 @@ _MIN_INTERVAL = float(os.environ.get("MISTRAL_MIN_INTERVAL", "1.0"))
 _semaphore = threading.Semaphore(_MAX_CONCURRENCY)
 _rate_lock = threading.Lock()
 _last_launch = [0.0]
+# Mesuré le 6/12/2026 : le compte Mistral renvoie « x-ratelimit-limit-req-minute: 2 », soit deux
+# requêtes par minute. Une analyse (~15 appels) se heurtait donc à ~45 erreurs 429, absorbées par
+# des réessais mais au prix de temps perdu et du risque de bloc vide. Au premier 429 on apprend
+# la limite annoncée par le fournisseur et on espace tous les lancements en conséquence.
+_learned_interval = [0.0]
+# Si la limite du compte est connue (MISTRAL_REQ_PER_MIN=2), on espace dès le premier appel : zéro 429.
+try:
+    _preset = int(os.environ.get("MISTRAL_REQ_PER_MIN", "0"))
+except ValueError:
+    _preset = 0
+if _preset >= 1:
+    _learned_interval[0] = min(60.0 / _preset + 1.5, 60.0)
+
+
+def _apprendre_limite_debit(exc) -> float:
+    """Lit la limite « requêtes par minute » dans la réponse 429 et règle l'espacement.
+    Renvoie l'intervalle appris (0 si l'en-tête est absent : on garde le comportement actuel)."""
+    headers = getattr(getattr(exc, "raw_response", None), "headers", None) or getattr(exc, "headers", None) or {}
+    try:
+        limite = int(headers.get("x-ratelimit-limit-req-minute", 0))
+    except (TypeError, ValueError, AttributeError):
+        return 0.0
+    if limite < 1:
+        return 0.0
+    intervalle = min(60.0 / limite + 1.5, 60.0)  # marge de 1,5 s pour la dérive d'horloge
+    if intervalle > _learned_interval[0]:
+        _learned_interval[0] = intervalle
+        print(f"[LLM] limite fournisseur apprise : {limite} requête(s)/minute → un lancement toutes les {intervalle:.1f}s")
+    return _learned_interval[0]
 
 
 def _throttle():
@@ -175,7 +204,7 @@ def _throttle():
     pour ne pas consommer un créneau de concurrence pendant l'attente."""
     with _rate_lock:
         now = time.time()
-        wait = _MIN_INTERVAL - (now - _last_launch[0])
+        wait = max(_MIN_INTERVAL, _learned_interval[0]) - (now - _last_launch[0])
         if wait > 0:
             time.sleep(wait)
             now = time.time()
@@ -455,6 +484,7 @@ def complete(prompt: str, *, tier: str = "deep", max_tokens: int = 5000,
     if budget_guard:
         budget_guard.require_mistral_provider(engine.name)
     budget_input = (system or "") + "\n" + prompt
+    rallonge = False
 
     for attempt in range(retry.max_attempts):
         try:
@@ -529,6 +559,13 @@ def complete(prompt: str, *, tier: str = "deep", max_tokens: int = 5000,
                 print(f"[LLM_TRUNCATION] label={label or '?'} model={response.model} max_tokens={max_tokens} "
                       f"completion_tokens={response.completion_tokens} "
                       f"— réponse coupée, JSON probablement incomplet")
+                # Problème 16 (6/12/2026) : un JSON coupé vidait des blocs entiers sans
+                # rien dire. On redemande une fois avec plus de place avant d'abandonner.
+                if json_mode and not rallonge and attempt < retry.max_attempts - 1:
+                    rallonge = True
+                    max_tokens = min(int(max_tokens * 1.6), 12_000)
+                    print(f"[LLM_RETRY] label={label or '?'} réponse coupée → nouvel essai avec max_tokens={max_tokens}")
+                    continue
             # 24/11/2026 : Mistral a rendu finish_reason=error après 328 mots-machine ;
             # la réponse, à moitié écrite, vidait marketing, démographie et marchés
             # cachés. On réessaie comme une erreur serveur ; au dernier essai, on
@@ -552,6 +589,8 @@ def complete(prompt: str, *, tier: str = "deep", max_tokens: int = 5000,
                       f"tentative={attempt + 1}/{retry.max_attempts} → nouvel essai dans {delay:.1f}s")
                 time.sleep(delay)
                 continue
+            if status == 429:
+                _apprendre_limite_debit(exc)
             if status in retry.retry_on_status and not is_last:
                 delay = retry.delay_for(attempt)
                 print(f"[LLM_RETRY] label={label or '?'} status={status} "

@@ -32,17 +32,19 @@ class Gabriel:
 
     # ── Pipeline 1 : Analyse Psychologique ───────────────────────────────────
 
-    def run_psycho(self, comments, video_context="", title="", progress_cb=None, partial_cb=None):
+    def run_psycho(self, comments, video_context="", title="", progress_cb=None, partial_cb=None,
+                   brain_context=""):
         """
         Analyse les commentaires et retourne les insights psychologiques.
-        N'a pas besoin du profil projet — s'appuie uniquement sur les données audience.
+        Les mesures s'appuient uniquement sur les données audience ; ``brain_context``
+        (profil métier de l'utilisateur) sert seulement à orienter les conclusions.
         progress_cb(step: str, progress: int) — optionnel, appelé aux étapes clés.
         partial_cb(key: str, data: dict) — optionnel, appelé dès qu'un bloc de résultat
         (dashboard / personas / interpretation) est prêt, avant la fin complète du pipeline.
         """
         ctx = AnalysisContext(
             comments=comments,
-            brain_context="",
+            brain_context=brain_context or "",
             video_context=video_context,
             title=title,
         )

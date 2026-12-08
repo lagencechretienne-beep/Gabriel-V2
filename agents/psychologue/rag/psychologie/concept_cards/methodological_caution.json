@@ -2,7 +2,7 @@
   "id": "PSY-012",
   "title": "Précautions méthodologiques",
   "domain": "methodologie_psychologique",
-  "source_files": ["004_research_methods_in_psychology.md", "005_introduction_to_statistics_in_the_psychological_sciences.md"],
+  "source_files": [],
   "concept": "Précautions méthodologiques",
   "definition": "L'analyse de commentaires en ligne présente des biais méthodologiques spécifiques : biais d'auto-sélection (qui commente n'est pas représentatif de qui regarde), biais de désirabilité sociale (on commente ce qu'on pense acceptable de dire), biais de confirmation de l'analyste, biais de visibilité (les commentaires likés sont plus visibles et orientent les réponses suivantes). Ces biais doivent être nommés et leurs effets estimés dans toute interprétation sérieuse.",
   "use_when": [

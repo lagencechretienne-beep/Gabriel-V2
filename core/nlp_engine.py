@@ -55,6 +55,10 @@ STOPWORDS_FR = {
     "genre","truc","chose","gens","perso","grave","ouais","mdr","ptdr",
     "chez","autre","autres","ailleurs","partout","toujours","jamais",
     "moins","mieux","pire","mal","super","hyper","trop",
+    # Auxiliaires conjugués (« ont » sortait premier sujet récurrent, 6/12/2026)
+    "ont","avait","avaient","avez","avons","aura","auront","aurait","auraient",
+    "suis","sommes","etes","etaient","serait","seraient","sera","seront","ete",
+    "vous","nous","leur","elles","celle","celui","ceux","quoi","cest","jai",
 }
 
 
@@ -420,7 +424,8 @@ def compute_pure_statistical_deliverables(layer1, nlp_data, comments):
     }
 
     # ── Carte émotionnelle ───────────────────────────────────────────────────
-    emotions_l1 = [s.get("emotion", "") for s in layer1 if s.get("emotion")]
+    # « neutre » et « aucune » ne sont pas des émotions : exclues, comme au tableau de bord.
+    emotions_l1 = [s.get("emotion", "") for s in layer1 if s.get("emotion") not in (None, "", "neutre", "aucune")]
     emo_counter = Counter(emotions_l1)
     emo_total = max(sum(emo_counter.values()), 1)
     emo_dist = [
@@ -464,7 +469,7 @@ def compute_pure_statistical_deliverables(layer1, nlp_data, comments):
     n_fav  = pos_counter.get("favorable", 0)
     n_def  = pos_counter.get("defavorable", 0)
     n_neu  = pos_counter.get("neutre", 0)
-    n_nua  = pos_counter.get("nuance", 0)
+    n_nua  = sum(1 for s in layer1 if s.get("stance") == "nuance")
     ratio_division = round(abs(n_fav - n_def) / max(n_fav + n_def, 1), 2)
 
     if max(n_fav, n_def) == 0:

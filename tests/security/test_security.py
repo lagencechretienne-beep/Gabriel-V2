@@ -438,10 +438,14 @@ class TestRouteAuth:
         with app_client.session_transaction() as sess:
             sess['user_id'] = 'test-uid'
             sess['user_email'] = 'test@test.com'
+        # Même schéma que celui du client de test : un .env de développement
+        # qui garde l'adresse publique (APP_URL en https) passe l'app en mode
+        # « production », et le client de test parle alors en https.
+        scheme = app_client.application.config.get('PREFERRED_URL_SCHEME') or 'http'
         response = app_client.post(
             '/strategy_chat',
             json={'message': ''},
-            headers={'Origin': 'http://localhost'},
+            headers={'Origin': f'{scheme}://localhost'},
         )
         assert response.status_code == 400
         assert response.get_json()['error'] == 'Message vide'

@@ -632,6 +632,10 @@ def generate_analysis_pdf(entry, include_strategy=True):  # noqa: F811 — rempl
     story = [_header(str(title)[:110], f'{nb} commentaires collectés' if nb else 'Analyse de commentaires',
                      source, date_str, st), Spacer(1, 6*mm)]
 
+    # Problème 4/30 : une analyse en mode dégradé le dit aussi sur papier.
+    if meta.get('avertissements'):
+        story += _bloc('Analyse faite en mode dégradé', meta['avertissements'], st, puces=True)
+
     # Lecture d'ensemble
     story += [_section_bar("Ce que dit cette audience", st), Spacer(1, 3*mm)]
     kv = _kv_table([('Qui', ' '.join(t for _, t in _flat(brief.get('qui') or brief.get('synthese')))),
@@ -649,6 +653,11 @@ def generate_analysis_pdf(entry, include_strategy=True):  # noqa: F811 — rempl
         if (pos.get(cle) or {}).get('pct') is not None:
             chiffres[nom] = f"{pos[cle]['pct']} %"
     row = _kpi_row(chiffres, st)
+    if row:
+        story += [row, Spacer(1, 5*mm)]
+    indicateurs = {str(k).capitalize(): (f"{v['score']}/100" if v.get('score') is not None else 'Non mesuré')
+                   for k, v in kpis.items() if isinstance(v, dict) and 'score' in v}
+    row = _kpi_row(dict(list(indicateurs.items())[:6]), st)
     if row:
         story += [row, Spacer(1, 5*mm)]
 
@@ -704,17 +713,46 @@ def generate_analysis_pdf(entry, include_strategy=True):  # noqa: F811 — rempl
             story.append(Paragraph(nom.upper(), st['GLabel']))
             story += [Paragraph('• ' + _clean(l), st['GBody']) for l in lignes] + [Spacer(1, 2*mm)]
 
-    # Psychologie
+    # Psychologie (problème 30 : les clés lues n'existaient pas ; on suit la structure réelle)
     ps = interp.get('psychologique') or {}
-    if ps.get('main_insight') or interp.get('lecture_sujet') or interp.get('tension_centrale'):
+    so = interp.get('socio_culturelle') or {}
+    livrables = [('Lecture du sujet', 'lecture_sujet'), ('Tension centrale', 'tension_centrale'),
+                 ('Ce qui rassemble', 'ce_qui_rassemble'), ('Ce qui divise', 'ce_qui_divise')]
+    if ps or any(interp.get(c) for _, c in livrables):
         story += [_section_bar("Lecture psychologique", st), Spacer(1, 3*mm)]
         story += _bloc('Insight principal', ps.get('main_insight'), st)
-        story += _bloc('Lecture du sujet', interp.get('lecture_sujet'), st)
-        story += _bloc('Tension centrale', interp.get('tension_centrale'), st)
-        story += _bloc('Ce qui rassemble', interp.get('ce_qui_rassemble'), st)
-        story += _bloc('Ce qui divise', interp.get('ce_qui_divise'), st)
-        for cle, nom in (('peurs', 'Peurs'), ('desirs', 'Désirs'), ('frustrations', 'Frustrations'), ('objections', 'Objections')):
-            story += _bloc(nom, interp.get(cle), st, puces=True)
+        for nom, cle in livrables:
+            story += _bloc(nom, interp.get(cle), st)
+        for cle, nom in (('fears', 'Peurs'), ('desires', 'Désirs'), ('frustrations', 'Frustrations'),
+                         ('beliefs', 'Croyances'), ('decision_drivers', 'Ce qui les fait décider')):
+            story += _bloc(nom, ps.get(cle), st, puces=True)
+        story += _bloc('Mécanismes repérés', [f"{m.get('mechanism', '')} : {m.get('evidence', '')}"
+                                               for m in ps.get('detected_mechanisms') or [] if isinstance(m, dict)], st, puces=True)
+    if so:
+        story += [_section_bar("Lecture socio-culturelle", st), Spacer(1, 3*mm)]
+        story += _bloc('Insight principal', so.get('main_insight'), st)
+        for cle, nom in (('group_dynamics', 'Dynamiques de groupe'), ('cultural_codes', 'Codes culturels'),
+                         ('social_tensions', 'Tensions sociales'), ('collective_beliefs', 'Croyances collectives'),
+                         ('community_markers', "Marqueurs d'appartenance")):
+            story += _bloc(nom, so.get(cle), st, puces=True)
+
+    # Courants de pensée (mesurés : comptes de commentaires)
+    courants = [c for c in (full.get('courants_de_pensee') or {}).get('courants') or [] if isinstance(c, dict)]
+    if courants:
+        story += [_section_bar("Courants de pensée", st), Spacer(1, 3*mm)]
+        for c in courants:
+            story.append(Paragraph(f"<b>{_clean(c.get('nom', ''))}</b> — {c.get('pct', '')} % ({c.get('nb_commentaires', '')} commentaires)", st['GBody']))
+            story += _paras(c.get('these'), st)
+            story += [Paragraph(f"« {_clean(e)} »", st['GBody']) for e in (c.get('exemples') or [])[:2]]
+            story.append(Spacer(1, 2*mm))
+
+    # Réalité intérieure, culture, identité, marketing, marchés cachés, trajectoire
+    for titre, cle in (("Réalité intérieure", 'psychologie'), ("Aspirations", 'aspirations'), ("Culture", 'culturel'),
+                       ("Cohérence et identité", 'identitaire'), ("Marketing", 'marketing'),
+                       ("Marchés cachés", 'marches_caches'), ("Trajectoire", 'transformation')):
+        contenu = _paras(full.get(cle), st)
+        if contenu:
+            story += [_section_bar(titre, st), Spacer(1, 3*mm)] + contenu + [Spacer(1, 3*mm)]
 
     # Personas
     if personas:
@@ -724,7 +762,7 @@ def generate_analysis_pdf(entry, include_strategy=True):  # noqa: F811 — rempl
                 continue
             tete = ' · '.join(_clean(x) for x in (p.get('nom'), p.get('age'), p.get('genre'), p.get('métier') or p.get('metier')) if x)
             bloc = [Paragraph(f'<b>{tete}</b>', st['GBodyBold'])]
-            for cle, nom in (('situation_vie', 'Situation'), ('état_esprit', 'État d\'esprit'), ('vision_monde', 'Vision du monde'),
+            for cle, nom in (('situation_vie', 'Situation'), ('etat_esprit', 'État d\'esprit'), ('vision_monde', 'Vision du monde'),
                              ('langage_typique', 'Langage typique')):
                 bloc += _paras({nom: p.get(cle)}, st) if p.get(cle) else []
             story.append(KeepTogether(bloc + [Spacer(1, 3*mm)]))

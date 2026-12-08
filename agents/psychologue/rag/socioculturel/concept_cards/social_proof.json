@@ -2,7 +2,9 @@
   "id": "SOC-004",
   "title": "Preuve sociale",
   "domain": "psychologie_sociale",
-  "source_files": ["009_principles_of_social_psychology.md", "013_extraordinary_popular_delusions_and_the_madness_of_crowds.md"],
+  "source_files": [
+    "013_extraordinary_popular_delusions_and_the_madness_of_crowds.md"
+  ],
   "concept": "Preuve sociale",
   "definition": "La preuve sociale (Cialdini 1984) est le phénomène par lequel les individus, dans l'incertitude, se fient aux comportements et opinions d'autrui pour guider les leurs. Elle est d'autant plus puissante que : 1) l'incertitude est grande, 2) les personnes de référence ressemblent à l'observateur (principe de similarité), 3) le nombre de personnes concernées est élevé. La preuve sociale peut déclencher des dynamiques de foule irrationnelles (MacKay 1841 : délires populaires extraordinaires).",
   "use_when": [

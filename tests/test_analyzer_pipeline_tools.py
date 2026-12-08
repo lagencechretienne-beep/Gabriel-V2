@@ -37,13 +37,11 @@ def test_le_pipeline_produit_kpis_et_distribution_non_intervertis(
     kpis = resultat["kpis"]
     distribution = resultat["distribution"]
 
+    notes = tools_pkg.registry.get("audience.score_comments").run(
+        comments=COMMENTAIRES, nlp_data=None, title="Structurer son offre")
     attendu = tools_pkg.registry.get("audience.compute_kpis").run(
-        comments=COMMENTAIRES,
-        scores=[c["score"] for c in tools_pkg.registry.get(
-            "audience.score_comments").run(
-                comments=COMMENTAIRES, nlp_data=None,
-                title="Structurer son offre")],
-        title="Structurer son offre")
+        comments=COMMENTAIRES, scores=[c["score"] for c in notes],
+        title="Structurer son offre", scored=notes, nlp_data=None)
 
     assert kpis == attendu["kpis"]
     assert distribution == attendu["distribution"]
