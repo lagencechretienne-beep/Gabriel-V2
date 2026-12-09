@@ -25,6 +25,7 @@ from tools import adaptation  # noqa: F401  (enregistre l'outil d'adaptation psy
 from tools import intent      # noqa: F401  (enregistre l'outil de classification d'intention)
 from tools import reporting   # noqa: F401  (enregistre les outils de rapport PDF)
 from tools import design      # noqa: F401  (enregistre l'outil de description de forme — Design Agent)
+from tools import web         # noqa: F401  (enregistre les outils de recherche et de lecture du web)
 
 __all__ = [
     "Tool", "ToolSpec", "ToolInput", "FunctionTool",

@@ -30,7 +30,7 @@ from core.credit_ledger import credit_ledger_enabled
 
 
 _TRUE = {"1", "true", "yes", "on"}
-_FIXED_COST_PROVIDERS = {"elevenlabs", "rapidapi", "youtube"}
+_FIXED_COST_PROVIDERS = {"elevenlabs", "rapidapi", "serper", "youtube"}
 
 
 class FinancialGuardError(RuntimeError):

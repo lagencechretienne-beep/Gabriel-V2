@@ -3,6 +3,7 @@ import re
 import json
 import socket
 import time
+from urllib.parse import urljoin, urlsplit
 import httplib2
 import requests
 from dotenv import load_dotenv
@@ -381,6 +382,36 @@ def scrape_instagram_rapidapi(url):
         raise _social_error('instagram', 'apiError') from error
 
 
+_TIKTOK_SHORT_HOSTS = {'vm.tiktok.com', 'vt.tiktok.com'}
+
+
+def _is_tiktok_host(url):
+    host = (urlsplit(url).hostname or '').lower()
+    return host == 'tiktok.com' or host.endswith('.tiktok.com')
+
+
+def _resolve_tiktok_short_link(url):
+    """Suit un lien court TikTok sans jamais quitter les domaines TikTok.
+
+    Avant, ``requests.head(url, allow_redirects=True)`` partait dès que le texte
+    contenait « vm.tiktok.com », même dans l'adresse d'un autre site : le serveur
+    pouvait être poussé à contacter une adresse interne (faille SSRF).
+    """
+    try:
+        current = url
+        for _ in range(3):
+            if (urlsplit(current).hostname or '').lower() not in _TIKTOK_SHORT_HOSTS:
+                break
+            r = requests.head(current, allow_redirects=False, timeout=8)
+            target = urljoin(current, r.headers.get('Location') or '')
+            if not r.is_redirect or not _is_tiktok_host(target):
+                break
+            current = target
+        return current
+    except Exception:
+        return url
+
+
 def scrape_tiktok_rapidapi(url):
     """Récupère les commentaires TikTok via RapidAPI (tiktok-api23).
 
@@ -401,13 +432,7 @@ def scrape_tiktok_rapidapi(url):
         raise _social_error('tiktok', 'apiKeyMissing')
 
     # Résoudre les URLs courtes vm.tiktok.com → URL canonique
-    canonical = url
-    if 'vm.tiktok.com' in url or 'vt.tiktok.com' in url:
-        try:
-            r = requests.head(url, allow_redirects=True, timeout=8)
-            canonical = r.url
-        except Exception:
-            pass
+    canonical = _resolve_tiktok_short_link(url)
 
     headers = {
         "X-RapidAPI-Key":  api_key,
