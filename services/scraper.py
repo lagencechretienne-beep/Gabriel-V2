@@ -189,13 +189,15 @@ def extract_youtube_id(url_or_id):
     return None  # aucun ID de vidéo valide (chaîne, playlist, handle…)
 
 
-def scrape_youtube(url_or_id, max_comments=150):
+YOUTUBE_MAX_COMMENTS = 300  # plafond de collecte ; l'IA n'en lit en détail que LECTURE_IA_MAX (core/analyzer.py)
+
+
+def scrape_youtube(url_or_id, max_comments=YOUTUBE_MAX_COMMENTS):
     """Collecte les commentaires principaux d'une vidéo YouTube.
 
     ``max_comments`` est additif : l'analyse simple conserve son comportement
-    historique à 150 commentaires tant qu'elle ne transmet pas d'option.
-    La limite physique est bornée à 200 pour préserver le quota et la latence
-    déjà calibrés du collecteur actuel.
+    à ``YOUTUBE_MAX_COMMENTS`` (300) tant qu'elle ne transmet pas d'option.
+    Cette valeur est aussi le plafond : au-delà, quota et latence augmentent.
     """
     api_key = os.environ.get("YOUTUBE_API_KEY")
     if not api_key:
@@ -217,8 +219,8 @@ def scrape_youtube(url_or_id, max_comments=150):
     try:
         max_comments = int(max_comments)
     except (TypeError, ValueError):
-        max_comments = 150
-    max_comments = max(1, min(max_comments, 200))
+        max_comments = YOUTUBE_MAX_COMMENTS
+    max_comments = max(1, min(max_comments, YOUTUBE_MAX_COMMENTS))
 
     # Récupère aussi le titre de la vidéo pour contexte. L'identité de la
     # vidéo est disponible même si l'appel de métadonnées échoue.
@@ -260,7 +262,7 @@ def scrape_youtube(url_or_id, max_comments=150):
     except Exception:
         pass
 
-    def _fetch_comments(order, target=200):
+    def _fetch_comments(order, target=YOUTUBE_MAX_COMMENTS):
         result = []
         page_token = None
         while len(result) < target:

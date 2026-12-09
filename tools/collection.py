@@ -11,7 +11,7 @@ from tools.base import FunctionTool, ToolInput, ToolSpec
 from tools.registry import registry
 
 
-def _fetch_youtube_comments(url_or_id, max_comments=150):
+def _fetch_youtube_comments(url_or_id, max_comments=300):
     from services.scraper import scrape_youtube
     comments, video_info = scrape_youtube(url_or_id, max_comments=max_comments)
     return {"comments": comments, "video_info": video_info}
@@ -26,7 +26,7 @@ FETCH_YOUTUBE_COMMENTS = ToolSpec(
     category='collection',
     inputs=(
         ToolInput('url_or_id', "URL ou identifiant de la vidéo YouTube"),
-        ToolInput('max_comments', "Nombre maximum de commentaires (1-200, défaut 150)",
+        ToolInput('max_comments', "Nombre maximum de commentaires (1-300, défaut 300)",
                   required=False),
     ),
     output=(
