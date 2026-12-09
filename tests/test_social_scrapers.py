@@ -212,3 +212,80 @@ class TestOutilsDeCollecteSociale:
         import tools as tools_pkg
         cout = tools_pkg.registry.get('collection.fetch_tiktok_comments').spec.cost_hint
         assert '2 requêtes' in cout and 'page' in cout
+
+
+class TestPaginationEtPlafond:
+    """Instagram suit sa pagination, TikTok monte à 300 : même plafond que YouTube.
+
+    Réponses simulées. La forme exacte de la pagination d'Instagram (« pagination_token »)
+    vient de la documentation du fournisseur, pas d'un appel réel.
+    """
+
+    @staticmethod
+    def _page_ig(debut, n, token):
+        corps = {'data': {'items': [{'text': f'c{debut + i}', 'comment_like_count': debut + i,
+                                     'user': {'username': 'u'}} for i in range(n)]}}
+        if token:
+            corps['pagination_token'] = token
+        return _Reponse(200, corps)
+
+    def test_instagram_suit_le_jeton_de_pagination(self, monkeypatch):
+        monkeypatch.setenv('RAPIDAPI_KEY', 'clé-de-test')
+        jetons = []
+
+        def _get(url, **k):
+            jeton = k['params'].get('pagination_token')
+            jetons.append(jeton)
+            return self._page_ig(0, 40, 'suite') if jeton is None else self._page_ig(40, 40, None)
+        monkeypatch.setattr(scraper.requests, 'get', _get)
+        comms, _ = scraper.scrape_instagram_rapidapi(LIEN_IG)
+        assert jetons == [None, 'suite'] and len(comms) == 80
+        assert comms[0]['text'] == 'c79'          # trié par likes décroissants
+
+    def test_instagram_sans_jeton_reste_a_une_page(self, monkeypatch):
+        monkeypatch.setenv('RAPIDAPI_KEY', 'clé-de-test')
+        appels = []
+        monkeypatch.setattr(scraper.requests, 'get', lambda u, **k: appels.append(k) or self._page_ig(0, 20, None))
+        comms, _ = scraper.scrape_instagram_rapidapi(LIEN_IG)
+        assert len(appels) == 1 and len(comms) == 20
+
+    def test_instagram_borne_le_nombre_de_requetes_et_de_commentaires(self, monkeypatch):
+        monkeypatch.setenv('RAPIDAPI_KEY', 'clé-de-test')
+        appels = []
+        monkeypatch.setattr(scraper.requests, 'get',
+                            lambda u, **k: appels.append(k) or self._page_ig(len(appels) * 10, 10, 'toujours'))
+        scraper.scrape_instagram_rapidapi(LIEN_IG)
+        assert len(appels) == scraper._INSTAGRAM_MAX_PAGES          # jamais plus de 10 requêtes payantes
+        appels.clear()
+        monkeypatch.setattr(scraper.requests, 'get',
+                            lambda u, **k: appels.append(k) or self._page_ig(len(appels) * 200, 200, 'encore'))
+        comms, _ = scraper.scrape_instagram_rapidapi(LIEN_IG)
+        assert len(appels) == 2 and len(comms) == scraper.SOCIAL_MAX_COMMENTS
+
+    def test_instagram_page_en_echec_garde_le_travail_fait(self, monkeypatch):
+        monkeypatch.setenv('RAPIDAPI_KEY', 'clé-de-test')
+        etat = {'n': 0}
+
+        def _get(url, **k):
+            etat['n'] += 1
+            return self._page_ig(0, 30, 'suite') if etat['n'] == 1 else _Reponse(500)
+        monkeypatch.setattr(scraper.requests, 'get', _get)
+        comms, _ = scraper.scrape_instagram_rapidapi(LIEN_IG)
+        assert len(comms) == 30
+
+    def test_tiktok_collecte_jusquau_plafond_de_300(self, monkeypatch):
+        monkeypatch.setenv('RAPIDAPI_KEY', 'clé-de-test')
+        pages = {'n': 0}
+
+        def _get(url, **k):
+            if 'comment/list' not in url:
+                return _Reponse(200, {'data': {'itemInfo': {'itemStruct': {
+                    'desc': 'T', 'author': {'uniqueId': 'a'}, 'id': '7123456789'}}}})
+            pages['n'] += 1
+            base = pages['n'] * 50
+            return _Reponse(200, {'data': {'comments': [
+                {'text': f'c{base + i}', 'digg_count': base + i, 'user': {'unique_id': 'u'}} for i in range(50)],
+                'has_more': True, 'cursor': base}})
+        monkeypatch.setattr(scraper.requests, 'get', _get)
+        comms, _ = scraper.scrape_tiktok_rapidapi(LIEN_TT)
+        assert len(comms) == 300 and pages['n'] == 6

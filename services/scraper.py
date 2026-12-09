@@ -190,6 +190,7 @@ def extract_youtube_id(url_or_id):
     return None  # aucun ID de vidéo valide (chaîne, playlist, handle…)
 
 
+SOCIAL_MAX_COMMENTS = 300  # TikTok et Instagram : même plafond que YouTube, pour comparer à armes égales
 YOUTUBE_MAX_COMMENTS = 300  # plafond de collecte ; l'IA n'en lit en détail que LECTURE_IA_MAX (core/analyzer.py)
 
 
@@ -317,6 +318,9 @@ def scrape_youtube(url_or_id, max_comments=YOUTUBE_MAX_COMMENTS):
     return comments[:max_comments], video_info
 
 
+_INSTAGRAM_MAX_PAGES = 10  # borne dure : jamais plus de 10 requêtes payantes par publication
+
+
 def scrape_instagram_rapidapi(url):
     """Collecte les commentaires d'une publication Instagram.
 
@@ -345,36 +349,60 @@ def scrape_instagram_rapidapi(url):
         "X-RapidAPI-Host": "instagram-scraper-api2.p.rapidapi.com"
     }
 
+    comments = []
+    token = None
     try:
-        response = _guarded_provider_call(
-            'rapidapi', 'instagram_comments', shortcode,
-            lambda: requests.get(
-                "https://instagram-scraper-api2.p.rapidapi.com/v1/comments",
-                headers=headers,
-                params={"code_or_id_or_url": shortcode},
-                timeout=15,
-            ),
-        )
-        if response.status_code in (401, 403):
-            print(f"[SCRAPER] RapidAPI Instagram {response.status_code} — clé non abonnée à instagram-scraper-api2.")
-            raise RapidAPIUnavailable('instagram')
-        if response.status_code != 200:
-            print(f"[SCRAPER] Instagram HTTP {response.status_code}")
-            raise _social_error('instagram', 'apiError')
+        for page in range(_INSTAGRAM_MAX_PAGES):
+            params = {"code_or_id_or_url": shortcode}
+            if token:
+                params["pagination_token"] = token
+            try:
+                response = _guarded_provider_call(
+                    'rapidapi', 'instagram_comments', f'{shortcode}:{token or "first"}',
+                    lambda: requests.get(
+                        "https://instagram-scraper-api2.p.rapidapi.com/v1/comments",
+                        headers=headers,
+                        params=params,
+                        timeout=15,
+                    ),
+                )
+            except FinancialGuardError:
+                raise
+            except Exception as error:
+                if page == 0:
+                    raise
+                print(f"[SCRAPER] Instagram arrêt en cours de pagination : {error}")
+                break
+            if response.status_code in (401, 403) and page == 0:
+                print(f"[SCRAPER] RapidAPI Instagram {response.status_code} — clé non abonnée à instagram-scraper-api2.")
+                raise RapidAPIUnavailable('instagram')
+            if response.status_code != 200:
+                # Comme TikTok : échouer au premier appel n'est pas s'arrêter en cours de route.
+                if page == 0:
+                    print(f"[SCRAPER] Instagram HTTP {response.status_code}")
+                    raise _social_error('instagram', 'apiError')
+                break
 
-        data = response.json()
-        comments = []
-        for item in data.get('data', {}).get('items', []):
-            text = item.get('text', '').strip()
-            if text:
-                comments.append({
-                    'text': text,
-                    'likes': item.get('comment_like_count', 0),
-                    'author': item.get('user', {}).get('username', '')
-                })
+            body = response.json()
+            data = body.get('data', {}) or {}
+            for item in data.get('items', []):
+                text = item.get('text', '').strip()
+                if text:
+                    comments.append({
+                        'text': text,
+                        'likes': item.get('comment_like_count', 0),
+                        'author': item.get('user', {}).get('username', '')
+                    })
+            # shortcut: forme de pagination (« pagination_token », en haut de la réponse ou
+            # dans « data ») déduite de la documentation du fournisseur, jamais observée sur
+            # un vrai appel ; sans jeton, on s'arrête après la première page, comme avant.
+            token = body.get('pagination_token') or data.get('pagination_token')
+            if not token or len(comments) >= SOCIAL_MAX_COMMENTS:
+                break
         # Zéro commentaire ici est un vrai résultat : la collecte a réussi et
         # la publication n'en a pas. C'est le seul cas qui mérite un vide.
-        return comments, {}
+        comments.sort(key=lambda c: c.get('likes', 0), reverse=True)
+        return comments[:SOCIAL_MAX_COMMENTS], {}
     except (RapidAPIUnavailable, SocialCollectionError, FinancialGuardError):
         raise
     except Exception as error:
@@ -481,10 +509,10 @@ def scrape_tiktok_rapidapi(url):
             raise _social_error('tiktok', 'invalidUrl')
         return [], video_info
 
-    # 2. Commentaires (jusqu'à 100)
+    # 2. Commentaires (jusqu'à SOCIAL_MAX_COMMENTS, 50 par page)
     cursor = 0
     premier_appel = True
-    while len(comments) < 100:
+    while len(comments) < SOCIAL_MAX_COMMENTS:
         try:
             resp = _guarded_provider_call(
                 'rapidapi', 'tiktok_comments', f'{aweme}:{cursor}',
@@ -527,9 +555,9 @@ def scrape_tiktok_rapidapi(url):
                 raise _social_error('tiktok', 'apiError') from error
             break
 
-    # Trier par likes décroissants, garder les 100 plus représentatifs
+    # Trier par likes décroissants, garder les plus représentatifs
     comments.sort(key=lambda c: c.get('likes', 0), reverse=True)
-    return comments[:100], video_info
+    return comments[:SOCIAL_MAX_COMMENTS], video_info
 
 
 def parse_manual_comments(text):

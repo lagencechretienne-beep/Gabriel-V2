@@ -68,7 +68,7 @@ FETCH_INSTAGRAM_COMMENTS = ToolSpec(
     parallel_safe=True,
     cacheable=False,
     timeout_s=15,          # timeout HTTP de services/scraper.py
-    cost_hint='Quota RapidAPI (instagram-scraper-api2) : 1 requête par publication.',
+    cost_hint='Quota RapidAPI (instagram-scraper-api2) : 1 requête par page de commentaires, 10 au maximum par publication.',
 )
 
 FETCH_TIKTOK_COMMENTS = ToolSpec(
@@ -76,7 +76,7 @@ FETCH_TIKTOK_COMMENTS = ToolSpec(
     name='Collecte des commentaires TikTok',
     description=(
         "Récupère les commentaires et les métadonnées d'une vidéo TikTok, "
-        "jusqu'à 100, triés par likes. Résout les liens courts vm.tiktok.com."),
+        "jusqu’à 300, triés par likes. Résout les liens courts vm.tiktok.com."),
     category='collection',
     inputs=(ToolInput('url', "URL de la vidéo TikTok, courte ou canonique"),),
     output="{comments: [...], video_info: {title, channel}}",

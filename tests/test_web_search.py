@@ -157,11 +157,15 @@ def test_coupure_reseau_devient_une_erreur_lisible(serper, monkeypatch):
 # ── 3. Lecture de page (vrai petit serveur local) ─────────────────────────────
 
 class _Handler(BaseHTTPRequestHandler):
+    robots = (404, b'')  # (code, corps) servi pour /robots.txt ; modifié par chaque test
+
     def log_message(self, *a):
         pass
 
     def do_GET(self):
-        if self.path == '/article':
+        if self.path == '/robots.txt':
+            self._send(self.robots[0], 'text/plain', self.robots[1])
+        elif self.path in ('/article', '/prive/article'):
             body = ('<html><head><title>Mon article</title></head><body><nav>menu</nav><article>'
                     + '<p>Gabriel analyse les commentaires pour comprendre une audience réelle.</p>' * 12
                     + '</article></body></html>').encode()
@@ -187,6 +191,8 @@ class _Handler(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def local_site(monkeypatch):
+    monkeypatch.setattr(web_fetch, '_robots_cache', {})
+    monkeypatch.setattr(_Handler, 'robots', (404, b''))
     server = HTTPServer(('127.0.0.1', 0), _Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     port = server.server_address[1]
@@ -207,6 +213,37 @@ def test_lit_le_texte_principal_et_le_titre(local_site):
     assert page['title'] == 'Mon article'
     assert 'comprendre une audience' in page['text'] and 'menu' not in page['text']
     assert len(page['text']) <= 500
+
+
+def test_robots_txt_interdit_une_zone(local_site, monkeypatch):
+    monkeypatch.setattr(_Handler, 'robots', (200, b'User-agent: *\nDisallow: /prive\n'))
+    with pytest.raises(WebFetchError) as error:
+        fetch_page(local_site + '/prive/article')
+    assert 'robots.txt' in error.value.reason
+    assert fetch_page(local_site + '/article')['title'] == 'Mon article'  # le reste du site reste lisible
+
+
+def test_robots_txt_interdit_notre_robot_nommement(local_site, monkeypatch):
+    monkeypatch.setattr(_Handler, 'robots', (200, b'User-agent: GabrielBot\nDisallow: /\n'))
+    with pytest.raises(WebFetchError):
+        fetch_page(local_site + '/article')
+
+
+def test_robots_txt_absent_ou_4xx_autorise_et_5xx_bloque(local_site, monkeypatch):
+    assert fetch_page(local_site + '/article')['title'] == 'Mon article'   # 404 : tout est permis
+    monkeypatch.setattr(web_fetch, '_robots_cache', {})
+    monkeypatch.setattr(_Handler, 'robots', (503, b''))
+    with pytest.raises(WebFetchError):                                      # 5xx : rien n'est permis
+        fetch_page(local_site + '/article')
+
+
+def test_robots_txt_garde_en_cache(local_site, monkeypatch):
+    vus = []
+    reel = web_fetch._download
+    monkeypatch.setattr(web_fetch, '_download', lambda url, **k: vus.append(url) or reel(url, **k))
+    fetch_page(local_site + '/article')
+    fetch_page(local_site + '/article')
+    assert sum(u.endswith('/robots.txt') for u in vus) == 1
 
 
 def test_redirection_vers_adresse_interne_refusee(local_site):
